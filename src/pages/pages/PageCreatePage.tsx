@@ -40,7 +40,7 @@ const SYSTEM_PAGE_PATHS: Record<string, string> = {
   home: "/",
   about: "/o-klube",
   contact: "/kontakt",
-  recruitment: "/pridaj_sa",
+  recruitment: "/nabor",
   articles: "/clanky",
 };
 
