@@ -1,3 +1,4 @@
+import { withClub } from "./clubScope";
 import api from "./axios";
 import { ADMIN_API_PREFIX } from "./config";
 import type {
@@ -66,10 +67,10 @@ export async function getPartnerTierOptions(): Promise<PartnerTierOption[]> {
 }
 
 export async function createAdminPartner(
-  payload: AdminPartnerPayload
+  payload: AdminPartnerPayload, clubSlug: string
 ): Promise<AdminPartner> {
   const response = await api.post<AdminPartner>(
-    `${ADMIN_API_PREFIX}/partners/`,
+    withClub(`${ADMIN_API_PREFIX}/partners/`, clubSlug),
     buildPartnerFormData(payload)
   );
 
@@ -78,7 +79,7 @@ export async function createAdminPartner(
 
 export async function updateAdminPartner(
   id: number,
-  payload: AdminPartnerPayload
+  payload: AdminPartnerPayload, clubSlug: string
 ): Promise<AdminPartner> {
   const requestBody = hasFile(payload.logo)
     ? buildPartnerFormData(payload)
@@ -92,24 +93,24 @@ export async function updateAdminPartner(
       };
 
   const response = await api.patch<AdminPartner>(
-    `${ADMIN_API_PREFIX}/partners/${id}/`,
+    withClub(`${ADMIN_API_PREFIX}/partners/${encodeURIComponent(id)}/`, clubSlug),
     requestBody
   );
 
   return response.data;
 }
 
-export async function deleteAdminPartner(id: number): Promise<void> {
-  await api.delete(`${ADMIN_API_PREFIX}/partners/${id}/`);
+export async function deleteAdminPartner(id: number, clubSlug: string): Promise<void> {
+  await api.delete(withClub(`${ADMIN_API_PREFIX}/partners/${encodeURIComponent(id)}/`, clubSlug));
 }
 
 export async function moveAdminPartner(
   id: number,
-  direction: MovePartnerDirection
+  direction: MovePartnerDirection, clubSlug: string
 ): Promise<AdminPartner[]> {
   const response = await api.post<
     AdminPartner[] | PaginatedPartnersResponse
-  >(`${ADMIN_API_PREFIX}/partners/${id}/move/`, {
+  >(withClub(`${ADMIN_API_PREFIX}/partners/${encodeURIComponent(id)}/move/`, clubSlug), {
     direction,
   });
 
@@ -118,10 +119,10 @@ export async function moveAdminPartner(
 
 export async function patchAdminPartner(
   id: number,
-  payload: Partial<Pick<AdminPartner, "tier" | "is_active">>
+  payload: Partial<Pick<AdminPartner, "tier" | "is_active">>, clubSlug: string
 ): Promise<AdminPartner> {
   const response = await api.patch<AdminPartner>(
-    `${ADMIN_API_PREFIX}/partners/${id}/`,
+    withClub(`${ADMIN_API_PREFIX}/partners/${encodeURIComponent(id)}/`, clubSlug),
     payload
   );
 

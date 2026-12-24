@@ -4,72 +4,7 @@
   gap: 24px;
 }
 
-.topBar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.headingWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.title {
-  margin: 0;
-  font-size: 32px;
-  line-height: 1.05;
-  font-weight: 800;
-  color: #111827;
-  letter-spacing: -0.03em;
-}
-
-.subtitle {
-  margin: 0;
-  color: #6b7280;
-  font-size: 15px;
-  line-height: 1.6;
-}
-
-.primaryButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 14px;
-  border: none;
-  background: #111827;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  text-decoration: none;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
-  box-shadow: 0 10px 24px rgba(17, 24, 39, 0.16);
-}
-
-.primaryButton:hover {
-  transform: translateY(-1px);
-}
-
-.statsGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.statsGridCompact {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-
-.statCard,
-.filtersCard,
+/* List surfaces. Poll details keep their own card spacing. */
 .card,
 .loadingCard,
 .errorCard {
@@ -78,107 +13,24 @@
   box-shadow: 0 8px 28px rgba(17, 24, 39, 0.05);
 }
 
-.statCard {
-  border-radius: 20px;
-  padding: 18px;
-}
-
-.statLabel {
-  margin: 0 0 10px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #6b7280;
-}
-
-.statValue {
-  margin: 0;
-  font-size: 28px;
-  line-height: 1;
-  font-weight: 800;
-  color: #111827;
-}
-
 .filtersCard {
   display: grid;
-  gap: 18px;
-  border-radius: 20px;
-  padding: 18px;
-}
-
-.segmentedControl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 6px;
-  border-radius: 16px;
-  background: #f3f4f6;
-}
-
-.segmentButton {
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: transparent;
-  color: #374151;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: all 0.18s ease;
-}
-
-.segmentButton:hover {
-  color: #111827;
-  background: #ffffff;
-}
-
-.segmentButtonActive {
-  background: #ffffff;
-  color: #111827;
-  border-color: #e5e7eb;
-  box-shadow: 0 8px 20px rgba(17, 24, 39, 0.08);
+  gap: 12px;
 }
 
 .filtersGrid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(220px, 0.8fr);
-  gap: 14px;
-}
-
-.fieldGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.label {
-  font-size: 13px;
-  font-weight: 700;
-  color: #111827;
-}
-
-.input {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid #d1d5db;
-  background: #ffffff;
-  border-radius: 14px;
-  padding: 13px 14px;
-  font-size: 14px;
-  color: #111827;
-  outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.input:focus {
-  border-color: #d32f2f;
-  box-shadow: 0 0 0 4px rgba(211, 47, 47, 0.1);
+  gap: 12px;
 }
 
 .list {
   display: grid;
-  gap: 16px;
+  gap: 14px;
 }
+
+.list .card,
+.list .resultsBox { border-radius: 8px; }
 
 .card {
   border-radius: 22px;
@@ -475,24 +327,12 @@
 }
 
 @media (max-width: 1200px) {
-  .statsGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .filtersGrid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 768px) {
-  .title {
-    font-size: 26px;
-  }
-
-  .statsGrid {
-    grid-template-columns: 1fr;
-  }
-
   .pollTitle {
     font-size: 20px;
   }

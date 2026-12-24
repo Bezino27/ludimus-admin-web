@@ -15,7 +15,7 @@ import {
   type AdminClubPlayer,
   type AdminSzfbCompetition,
 } from "../../api/szfb";
-import { useAuth } from "../../context/useAuth";
+import { useClub } from "../../context/ClubContext";
 import { useConfirm } from "../../components/confirmation/useConfirm";
 import styles from "./PlayersPage.module.css";
 
@@ -89,7 +89,8 @@ function getErrorMessage(error: unknown) {
 
 export default function PlayersPage() {
   const confirmAction = useConfirm();
-  const { user } = useAuth();
+  const { activeClub, hasCapability } = useClub();
+  const canManagePlayers = hasCapability("szfb.players.manage");
   const skipNextFilterLoadRef = useRef(false);
 
   const [players, setPlayers] = useState<AdminClubPlayer[]>([]);
@@ -116,11 +117,8 @@ export default function PlayersPage() {
 
   const [playerForm, setPlayerForm] = useState<PlayerFormState | null>(null);
 
-  const activeClub =
-    user?.memberships?.find((membership) => membership.is_active) ??
-    user?.memberships?.[0];
 
-  const activeClubSlug = activeClub?.club_slug || "";
+  const activeClubSlug = activeClub?.slug || "";
 
   const watchOptions = useMemo(() => {
     const map = new Map<
@@ -388,6 +386,7 @@ export default function PlayersPage() {
   };
 
   const openPlayerModal = (player: AdminClubPlayer) => {
+    if (!canManagePlayers) return;
     setPlayerForm({
       playerId: player.id,
       fullName: player.full_name,
@@ -419,6 +418,7 @@ export default function PlayersPage() {
   };
 
   const handlePlayerSave = async () => {
+    if (!canManagePlayers) return;
     if (!playerForm || isSaving || isDeleting) {
       return;
     }
@@ -466,6 +466,7 @@ export default function PlayersPage() {
   };
 
   const handlePlayerDelete = async () => {
+    if (!canManagePlayers) return;
     if (!playerForm || isDeleting || isSaving) {
       return;
     }
@@ -710,13 +711,15 @@ export default function PlayersPage() {
                     </td>
 
                     <td>
-                      <button
-                        type="button"
-                        className={styles.smallButton}
-                        onClick={() => openPlayerModal(player)}
-                      >
-                        Upraviť
-                      </button>
+                      {canManagePlayers && (
+                        <button
+                          type="button"
+                          className={styles.smallButton}
+                          onClick={() => openPlayerModal(player)}
+                        >
+                          Upraviť
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -739,7 +742,7 @@ export default function PlayersPage() {
         </section>
       ) : null}
 
-      {playerForm ? (
+      {canManagePlayers && playerForm ? (
         <div className={styles.modalBackdrop}>
           <form
             className={styles.modal}

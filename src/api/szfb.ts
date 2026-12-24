@@ -1,3 +1,4 @@
+import { withClub } from "./clubScope";
 import api from "./axios";
 import { ADMIN_API_PREFIX } from "./config";
 
@@ -290,9 +291,9 @@ export async function deleteAdminSzfbWatch(watchId: number, clubSlug: string) {
   });
 }
 
-export async function startAdminSzfbCompetitionSync(competitionId: number) {
+export async function startAdminSzfbCompetitionSync(competitionId: number, clubSlug: string) {
   const response = await api.post<StartSzfbSyncResponse>(
-    `${ADMIN_API_PREFIX}/szfb/competitions/${competitionId}/sync/`
+    withClub(`${ADMIN_API_PREFIX}/szfb/competitions/${encodeURIComponent(competitionId)}/sync/`, clubSlug)
   );
 
   return response.data;

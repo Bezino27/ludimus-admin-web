@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { deletePoll, getPolls } from "../../api/polls";
-import { useAuth } from "../../context/useAuth";
+import { useClub } from "../../context/ClubContext";
+import AdminPage from "../../components/layout/AdminPage";
+import sectionStyles from "../../components/layout/AdminSection.module.css";
+import shared from "../players/PlayersPage.module.css";
 import { useConfirm } from "../../components/confirmation/useConfirm";
 import type { Poll } from "../../types/poll";
-import type { Membership } from "../../types/auth";
 import styles from "./PollsListPage.module.css";
 
 const POLLS_PER_PAGE = 10;
@@ -46,8 +48,7 @@ function getOptionPercent(votes: number, totalVotes: number) {
 
 export default function PollsListPage() {
   const confirmAction = useConfirm();
-  const { user } = useAuth();
-  const selectedClub = (user?.memberships?.[0] as Membership | undefined) ?? null;
+  const { activeClub: selectedClub } = useClub();
 
   const [polls, setPolls] = useState<Poll[]>([]);
   const [loading, setLoading] = useState(true);
@@ -64,7 +65,7 @@ export default function PollsListPage() {
         setLoading(true);
         setError("");
 
-        const data = await getPolls(selectedClub?.club_slug);
+        const data = await getPolls(selectedClub?.slug ?? "");
         const sorted = [...data].sort(
           (a, b) =>
             new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
@@ -80,7 +81,7 @@ export default function PollsListPage() {
     };
 
     loadPolls();
-  }, [selectedClub?.club_slug]);
+  }, [selectedClub?.slug]);
 
   useEffect(() => {
     setPage(1);
@@ -145,7 +146,7 @@ export default function PollsListPage() {
 
     try {
       setDeletingId(pollId);
-      await deletePoll(pollId);
+      await deletePoll(pollId, selectedClub?.slug ?? "");
 
       setPolls((prev) => prev.filter((poll) => poll.id !== pollId));
 
@@ -164,94 +165,75 @@ export default function PollsListPage() {
   };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.topBar}>
-        <div className={styles.headingWrap}>
-          <h1 className={styles.title}>Ankety</h1>
-          <p className={styles.subtitle}>Správa klubových ankiet</p>
+    <AdminPage title="Ankety" clubName={selectedClub?.name}
+      actions={<Link to="/polls/create" className={shared.primaryButton}>Nová anketa</Link>}>
+      <div className={sectionStyles.listStats}>
+        <div className={shared.statCard}>
+          <span>Počet ankiet</span>
+          <strong>{stats.total}</strong>
         </div>
 
-        <Link to="/polls/create" className={styles.primaryButton}>
-          Nová anketa
-        </Link>
-      </div>
-
-      <div className={styles.statsGrid}>
-        <div className={styles.statCard}>
-          <p className={styles.statLabel}>Počet ankiet</p>
-          <p className={styles.statValue}>{stats.total}</p>
+        <div className={shared.statCard}>
+          <span>Aktívne ankety</span>
+          <strong>{stats.active}</strong>
         </div>
 
-        <div className={styles.statCard}>
-          <p className={styles.statLabel}>Aktívne ankety</p>
-          <p className={styles.statValue}>{stats.active}</p>
+        <div className={shared.statCard}>
+          <span>Otvorené hlasovanie</span>
+          <strong>{stats.open}</strong>
         </div>
 
-        <div className={styles.statCard}>
-          <p className={styles.statLabel}>Otvorené hlasovanie</p>
-          <p className={styles.statValue}>{stats.open}</p>
+        <div className={shared.statCard}>
+          <span>Ukončené ankety</span>
+          <strong>{stats.ended}</strong>
         </div>
-
-        <div className={styles.statCard}>
-          <p className={styles.statLabel}>Ukončené ankety</p>
-          <p className={styles.statValue}>{stats.ended}</p>
+        <div className={shared.statCard}>
+          <span>Celkový počet hlasov</span>
+          <strong>{stats.votes}</strong>
         </div>
       </div>
 
-      <div className={styles.statsGridCompact}>
-        <div className={styles.statCard}>
-          <p className={styles.statLabel}>Celkový počet hlasov</p>
-          <p className={styles.statValue}>{stats.votes}</p>
-        </div>
-      </div>
-
-      <div className={styles.filtersCard}>
-        <div className={styles.segmentedControl}>
+      <div className={`${shared.filtersCard} ${styles.filtersCard}`}>
+        <nav className={sectionStyles.textNav} aria-label="Prehľady ankiet">
           <button
             type="button"
-            className={`${styles.segmentButton} ${
-              sectionFilter === "current" ? styles.segmentButtonActive : ""
-            }`}
+            aria-pressed={sectionFilter === "current"}
             onClick={() => setSectionFilter("current")}
           >
             Aktuálne / otvorené ankety
           </button>
           <button
             type="button"
-            className={`${styles.segmentButton} ${
-              sectionFilter === "ended" ? styles.segmentButtonActive : ""
-            }`}
+            aria-pressed={sectionFilter === "ended"}
             onClick={() => setSectionFilter("ended")}
           >
             Ukončené ankety
           </button>
           <button
             type="button"
-            className={`${styles.segmentButton} ${
-              sectionFilter === "all" ? styles.segmentButtonActive : ""
-            }`}
+            aria-pressed={sectionFilter === "all"}
             onClick={() => setSectionFilter("all")}
           >
             Všetky ankety
           </button>
-        </div>
+        </nav>
 
         <div className={styles.filtersGrid}>
-          <div className={styles.fieldGroup}>
-            <label className={styles.label}>Vyhľadávanie</label>
+          <div className={`${shared.field} ${sectionStyles.compactField}`}>
+            <label htmlFor="polls-search">Vyhľadávanie</label>
             <input
-              className={styles.input}
-              type="text"
+              id="polls-search"
+              type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Hľadať podľa otázky alebo popisu"
             />
           </div>
 
-          <div className={styles.fieldGroup}>
-            <label className={styles.label}>Filter</label>
+          <div className={`${shared.field} ${sectionStyles.compactField}`}>
+            <label htmlFor="polls-status">Stav</label>
             <select
-              className={styles.input}
+              id="polls-status"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
             >
@@ -420,6 +402,6 @@ export default function PollsListPage() {
           </div>
         </>
       )}
-    </div>
+    </AdminPage>
   );
 }

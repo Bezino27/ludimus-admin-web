@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { createPage, getTeamCategories } from "../../api/pages";
-import { useAuth } from "../../context/useAuth";
+import { useClub } from "../../context/ClubContext";
 import type {
   AdminPagePayload,
   AdminTeamCategory,
@@ -81,11 +81,10 @@ function getDefaultValues(pageType: string): AdminPagePayload {
 export default function PageCreatePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user } = useAuth();
+  const { activeClub, hasCapability } = useClub();
+  const clubSlug = activeClub?.slug ?? "";
+  const canManageTeams = hasCapability("teams.manage");
 
-  const activeClub =
-    user?.memberships?.find((membership) => membership.is_active) ??
-    user?.memberships?.[0];
   const initialPageType = searchParams.get("type") === "custom" ? "custom" : "standard";
 
   const [values, setValues] = useState<AdminPagePayload>(
@@ -122,10 +121,11 @@ export default function PageCreatePage() {
   }, [values.page_type, values.slug]);
 
   useEffect(() => {
+    if (!clubSlug || !canManageTeams) return;
     const loadCategories = async () => {
       try {
         setCategoriesLoading(true);
-        const data = await getTeamCategories();
+        const data = await getTeamCategories(clubSlug);
         setTeamCategories(data);
       } catch (err) {
         console.error("Načítanie kategórií zlyhalo", err);
@@ -135,7 +135,7 @@ export default function PageCreatePage() {
     };
 
     loadCategories();
-  }, []);
+  }, [canManageTeams, clubSlug]);
 
   const handleChange = (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -189,7 +189,7 @@ export default function PageCreatePage() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
 
-    if (!activeClub?.club_id) {
+    if (!activeClub?.id) {
       setError("Nie je dostupný klub pre vytvorenie stránky.");
       return;
     }
@@ -206,9 +206,9 @@ export default function PageCreatePage() {
 
       const payload: CreateAdminPagePayload = {
         ...values,
-        club: activeClub.club_id,
+        club: activeClub.id,
       };
-      const page = await createPage(payload);
+      const page = await createPage(payload, activeClub?.slug ?? "");
 
       setSuccessMessage("Stránka bola vytvorená.");
       navigate(`/pages/${page.id}`, {
@@ -223,7 +223,7 @@ export default function PageCreatePage() {
     }
   };
 
-  if (!activeClub?.club_id) {
+  if (!activeClub?.id) {
     return (
       <div className={styles.page}>
         <div className={`${styles.stateCard} ${styles.errorCard}`}>

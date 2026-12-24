@@ -8,7 +8,7 @@ import {
   updateTeamCategory,
 } from "../../api/pages";
 import { getAdminSzfbCompetitions } from "../../api/szfb";
-import { useAuth } from "../../context/useAuth";
+import { useClub } from "../../context/ClubContext";
 import type { AdminSzfbCompetition } from "../../api/szfb";
 import type {
   AdminClubSeason,
@@ -18,12 +18,6 @@ import type {
 import styles from "./CategoriesPage.module.css";
 import CategoryExtrasEditor from "./CategoryExtrasEditor.tsx";
 import { useConfirm } from "../../components/confirmation/useConfirm";
-
-type MinimalMembership = {
-  is_active: boolean;
-  club_slug?: string;
-  club_name?: string;
-};
 
 const emptyForm = {
   id: null as number | null,
@@ -56,14 +50,13 @@ function slugify(value: string) {
 
 export default function CategoriesPage() {
   const confirmAction = useConfirm();
-  const { user } = useAuth();
+  const { activeClub, hasCapability } = useClub();
 
-  const memberships = (user?.memberships ?? []) as MinimalMembership[];
 
-  const activeClub =
-    memberships.find((membership) => membership.is_active) ?? memberships[0];
 
-  const activeClubSlug = activeClub?.club_slug || "";
+  const activeClubSlug = activeClub?.slug || "";
+  const canReadSportsData = hasCapability("szfb.read");
+  const canManageSeasons = hasCapability("teams.seasons.manage");
 
   const [clubSeason, setClubSeason] = useState<AdminClubSeason | null>(null);
   const [categories, setCategories] = useState<AdminTeamCategory[]>([]);
@@ -143,12 +136,12 @@ export default function CategoriesPage() {
 
     try {
       const [seasonData, competitionsData] = await Promise.all([
-        getCurrentClubSeason(activeClubSlug),
-        getAdminSzfbCompetitions(activeClubSlug),
+        canManageSeasons ? getCurrentClubSeason(activeClubSlug) : Promise.resolve(null),
+        canReadSportsData ? getAdminSzfbCompetitions(activeClubSlug) : Promise.resolve([]),
       ]);
       const categoryData = await getTeamCategoriesByClub(
         activeClubSlug,
-        seasonData.season
+        seasonData?.season
       );
 
       setClubSeason(seasonData);
@@ -157,7 +150,7 @@ export default function CategoriesPage() {
 
       setForm((current) => ({
         ...current,
-        season: current.season || seasonData.season,
+        season: current.season || seasonData?.season || "",
       }));
     } catch (error) {
       console.error(error);
@@ -170,7 +163,7 @@ export default function CategoriesPage() {
   useEffect(() => {
     void loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeClubSlug]);
+  }, [activeClubSlug, canReadSportsData, canManageSeasons]);
 
   function closeEditor() {
     setSelectedCategory(null);
@@ -288,15 +281,15 @@ export default function CategoriesPage() {
   }
 
   function buildPayload(): AdminTeamCategoryPayload {
-    if (!clubSeason?.club) {
+    if (!activeClub) {
       throw new Error("Chýba klub.");
     }
 
     return {
-      club: clubSeason.club,
+      club: activeClub.id,
       name: form.name,
       slug: form.slug,
-      season: form.season || clubSeason.season,
+      season: form.season || clubSeason?.season || "",
       birth_year_from: form.birth_year_from,
       birth_year_to: form.birth_year_to,
       category_subname: form.category_subname,
@@ -323,10 +316,10 @@ export default function CategoriesPage() {
       const payload = buildPayload();
 
       if (form.id) {
-        await updateTeamCategory(form.id, payload);
+        await updateTeamCategory(form.id, payload, activeClubSlug);
         setMessage("Kategória bola upravená.");
       } else {
-        await createTeamCategory(payload);
+        await createTeamCategory(payload, activeClubSlug);
         setMessage("Kategória bola vytvorená.");
       }
 
@@ -361,7 +354,7 @@ export default function CategoriesPage() {
     setErrorMessage("");
 
     try {
-      await deleteTeamCategory(category.id);
+      await deleteTeamCategory(category.id, activeClubSlug);
 
       if (selectedCategory?.id === category.id) {
         closeEditor();
@@ -393,7 +386,7 @@ export default function CategoriesPage() {
           <h1 className={styles.title}>Kategórie</h1>
           <p className={styles.subtitle}>
             Správa kategórií pre klub{" "}
-            <strong>{activeClub?.club_name || "Aktívny klub"}</strong>.
+            <strong>{activeClub?.name || "Aktívny klub"}</strong>.
             Aktuálna sezóna je <strong>{clubSeason?.season || "—"}</strong>.
           </p>
         </div>
@@ -749,6 +742,7 @@ export default function CategoriesPage() {
                 </div>
 
                 <div className={styles.editorGrid}>
+                  {canReadSportsData && (
                   <label className={styles.field}>
                     <span>SZFB sledovanie</span>
                     <select
@@ -764,6 +758,7 @@ export default function CategoriesPage() {
                       ))}
                     </select>
                   </label>
+                  )}
 
                   <label className={styles.checkboxField}>
                     <input
@@ -801,10 +796,10 @@ export default function CategoriesPage() {
               </div>
             </form>
 
-            {selectedCategory && clubSeason ? (
+            {selectedCategory && activeClub ? (
               <CategoryExtrasEditor
                 categoryId={selectedCategory.id}
-                clubId={clubSeason.club}
+                clubId={activeClub.id}
                 clubSlug={activeClubSlug}
               />
             ) : (

@@ -1,8 +1,12 @@
+import { useClub } from "../../context/ClubContext";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getPublicPageUrl } from "../../api/config";
 import { deletePage, getPages } from "../../api/pages";
-import type { AdminPage } from "../../types/page";
+import AdminPage from "../../components/layout/AdminPage";
+import sectionStyles from "../../components/layout/AdminSection.module.css";
+import shared from "../players/PlayersPage.module.css";
+import type { AdminPage as PageRecord } from "../../types/page";
 import styles from "./PagesAdmin.module.css";
 import { useConfirm } from "../../components/confirmation/useConfirm";
 
@@ -34,7 +38,7 @@ function getMenuGroupLabel(value: string) {
   return MENU_GROUP_LABELS[value] ?? (value || "—");
 }
 
-function getPublicHref(page: AdminPage) {
+function getPublicHref(page: PageRecord) {
   return getPublicPageUrl(page.public_path || "/");
 }
 
@@ -61,10 +65,12 @@ function getApiErrorMessage(error: unknown, fallback: string) {
 }
 
 export default function PagesListPage() {
+  const { activeClub } = useClub();
+  const clubSlug = activeClub?.slug ?? "";
   const confirmAction = useConfirm();
   const navigate = useNavigate();
 
-  const [pages, setPages] = useState<AdminPage[]>([]);
+  const [pages, setPages] = useState<PageRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -79,7 +85,7 @@ export default function PagesListPage() {
         setLoading(true);
         setError("");
 
-        const data = await getPages();
+        const data = await getPages(clubSlug);
         setPages(
           [...data].sort(
             (a, b) =>
@@ -96,7 +102,7 @@ export default function PagesListPage() {
     };
 
     loadPages();
-  }, []);
+  }, [clubSlug]);
 
   const pageTypeOptions = useMemo(() => {
     return Array.from(new Set(pages.map((page) => page.page_type))).sort();
@@ -132,7 +138,7 @@ export default function PagesListPage() {
     });
   }, [pages, search, pageTypeFilter, menuGroupFilter, publishedFilter]);
 
-  const handleDeletePage = async (page: AdminPage) => {
+  const handleDeletePage = async (page: PageRecord) => {
     if (!page.is_deletable) {
       setError("Systémová stránka – nie je možné ju odstrániť.");
       return;
@@ -154,7 +160,7 @@ export default function PagesListPage() {
     try {
       setDeletingPageId(page.id);
       setError("");
-      await deletePage(page.id);
+      await deletePage(page.id, clubSlug);
       setPages((current) => current.filter((item) => item.id !== page.id));
     } catch (err) {
       console.error("Odstránenie stránky zlyhalo", err);
@@ -167,42 +173,29 @@ export default function PagesListPage() {
   };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.topBar}>
-        <div className={styles.headingWrap}>
-          <h1 className={styles.title}>Stránky</h1>
-          <p className={styles.subtitle}>
-            Prehľad existujúcich stránok klubov a ich základného nastavenia.
-          </p>
-        </div>
-
-        <div className={styles.pageActions}>
-          <Link to="/pages/new?type=custom" className={styles.primaryButton}>
-            + Pridať vlastnú stránku
-          </Link>
-          <Link to="/pages/new" className={styles.secondaryButton}>
-            + Pridať stránku
-          </Link>
-        </div>
+    <AdminPage title="Stránky" clubName={activeClub?.name} actions={
+      <div className={sectionStyles.toolbar}>
+        <Link to="/pages/new?type=custom" className={shared.primaryButton}>+ Pridať vlastnú stránku</Link>
+        <Link to="/pages/new" className={shared.secondaryButton}>+ Pridať stránku</Link>
       </div>
-
-      <div className={styles.filtersCard}>
+    }>
+      <div className={shared.filtersCard}>
         <div className={styles.filtersGrid}>
-          <div className={styles.fieldGroup}>
-            <label className={styles.label}>Vyhľadávanie</label>
+          <div className={`${shared.field} ${sectionStyles.compactField}`}>
+            <label htmlFor="pages-search">Vyhľadávanie</label>
             <input
-              className={styles.input}
-              type="text"
+              id="pages-search"
+              type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Hľadať podľa názvu, slugu, menu alebo URL"
             />
           </div>
 
-          <div className={styles.fieldGroup}>
-            <label className={styles.label}>Typ stránky</label>
+          <div className={`${shared.field} ${sectionStyles.compactField}`}>
+            <label htmlFor="pages-type">Typ stránky</label>
             <select
-              className={styles.input}
+              id="pages-type"
               value={pageTypeFilter}
               onChange={(event) => setPageTypeFilter(event.target.value)}
             >
@@ -215,10 +208,10 @@ export default function PagesListPage() {
             </select>
           </div>
 
-          <div className={styles.fieldGroup}>
-            <label className={styles.label}>Menu skupina</label>
+          <div className={`${shared.field} ${sectionStyles.compactField}`}>
+            <label htmlFor="pages-menu">Menu skupina</label>
             <select
-              className={styles.input}
+              id="pages-menu"
               value={menuGroupFilter}
               onChange={(event) => setMenuGroupFilter(event.target.value)}
             >
@@ -231,10 +224,10 @@ export default function PagesListPage() {
             </select>
           </div>
 
-          <div className={styles.fieldGroup}>
-            <label className={styles.label}>Publikovanie</label>
+          <div className={`${shared.field} ${sectionStyles.compactField}`}>
+            <label htmlFor="pages-published">Publikovanie</label>
             <select
-              className={styles.input}
+              id="pages-published"
               value={publishedFilter}
               onChange={(event) => setPublishedFilter(event.target.value)}
             >
@@ -258,7 +251,7 @@ export default function PagesListPage() {
           </p>
         </div>
       ) : (
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} role="region" aria-label="Zoznam stránok" tabIndex={0}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -344,6 +337,6 @@ export default function PagesListPage() {
           </table>
         </div>
       )}
-    </div>
+    </AdminPage>
   );
 }

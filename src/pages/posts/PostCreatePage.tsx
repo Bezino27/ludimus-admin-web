@@ -4,7 +4,7 @@ import { createPost } from "../../api/posts";
 import PostForm from "../../components/PostForm";
 import AdminPage from "../../components/layout/AdminPage";
 import AdminCard from "../../components/layout/AdminCard";
-import { useAuth } from "../../context/useAuth";
+import { useClub } from "../../context/ClubContext";
 import type { PostFormValues } from "../../types/post";
 
 type ApiErrorResponse = {
@@ -12,17 +12,10 @@ type ApiErrorResponse = {
   [key: string]: unknown;
 };
 
-type UserMembership = {
-  club_id: number;
-  club_name: string;
-  club_slug: string;
-};
-
 export default function PostCreatePage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { activeClub: selectedClub } = useClub();
 
-  const selectedClub = (user?.memberships?.[0] as UserMembership | undefined) ?? null;
 
   const handleSubmit = async (values: PostFormValues) => {
     if (!selectedClub) {
@@ -32,7 +25,7 @@ export default function PostCreatePage() {
 
     try {
       await createPost({
-        club: selectedClub.club_id,
+        club: selectedClub.id,
         category: values.category,
         title: values.title,
         slug: values.slug,
@@ -43,7 +36,7 @@ export default function PostCreatePage() {
         meta_title: values.meta_title,
         meta_description: values.meta_description,
         is_featured: values.is_featured,
-      });
+      }, selectedClub?.slug ?? "");
 
       navigate("/posts");
     } catch (error: unknown) {
@@ -73,13 +66,13 @@ export default function PostCreatePage() {
   }
 
   return (
-    <AdminPage title="Nový článok" subtitle="Vytvárate nový klubový článok.">
+    <AdminPage title="Nový článok" clubName={selectedClub.name}>
       <AdminCard>
         <PostForm
           onSubmit={handleSubmit}
           submitLabel="Vytvoriť článok"
-          clubId={selectedClub.club_id}
-          clubSlug={selectedClub.club_slug}
+          clubId={selectedClub.id}
+          clubSlug={selectedClub.slug}
         />
       </AdminCard>
     </AdminPage>

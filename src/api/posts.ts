@@ -1,3 +1,4 @@
+import { withClub } from "./clubScope";
 import api from "./axios";
 import type { AdminPost, PostCategory } from "../types/post";
 
@@ -23,25 +24,17 @@ export type PaginatedPostsResponse = {
 };
 
 type GetPostsParams = {
-  clubSlug?: string;
+  clubSlug: string;
   page?: number;
 };
 
 export const getPosts = async ({
   clubSlug,
   page = 1,
-}: GetPostsParams = {}): Promise<PaginatedPostsResponse> => {
-  const params = new URLSearchParams();
+}: GetPostsParams): Promise<PaginatedPostsResponse> => {
 
-  if (clubSlug) {
-    params.set("club", clubSlug);
-  }
-
-  params.set("page", String(page));
-
-  const query = params.toString();
   const response = await api.get<AdminPost[] | PaginatedPostsResponse>(
-    `/api/admin/posts/${query ? `?${query}` : ""}`
+    withClub(`/api/admin/posts/?page=${page}`, clubSlug)
   );
 
   const data = response.data;
@@ -79,34 +72,34 @@ export const getPosts = async ({
 };
 
 export const getAdminPosts = async (
-  clubSlug?: string,
+  clubSlug: string,
   page = 1
 ): Promise<PaginatedPostsResponse> => {
   return getPosts({ clubSlug, page });
 };
 
-export const getPostDetail = async (id: string | number) => {
-  const response = await api.get<AdminPost>(`/api/admin/posts/${id}/`);
+export const getPostDetail = async (id: string | number, clubSlug: string) => {
+  const response = await api.get<AdminPost>(withClub(`/api/admin/posts/${encodeURIComponent(id)}/`, clubSlug));
   return response.data;
 };
 
-export const createPost = async (payload: PostPayload) => {
-  const response = await api.post<AdminPost>("/api/admin/posts/", payload);
+export const createPost = async (payload: PostPayload, clubSlug: string) => {
+  const response = await api.post<AdminPost>(withClub("/api/admin/posts/", clubSlug), payload);
   return response.data;
 };
 
-export const updatePost = async (id: string | number, payload: PostPayload) => {
-  const response = await api.put<AdminPost>(`/api/admin/posts/${id}/`, payload);
+export const updatePost = async (id: string | number, payload: PostPayload, clubSlug: string) => {
+  const response = await api.put<AdminPost>(withClub(`/api/admin/posts/${encodeURIComponent(id)}/`, clubSlug), payload);
   return response.data;
 };
 
-export const deletePost = async (id: string | number) => {
-  await api.delete(`/api/admin/posts/${id}/`);
+export const deletePost = async (id: string | number, clubSlug: string) => {
+  await api.delete(withClub(`/api/admin/posts/${encodeURIComponent(id)}/`, clubSlug));
 };
 
 export const getPostCategories = async (clubSlug: string) => {
   const response = await api.get<PostCategory[]>(
-    `/api/admin/posts/categories/?club=${clubSlug}`
+    withClub("/api/admin/posts/categories/", clubSlug)
   );
   return response.data;
 };

@@ -1,3 +1,4 @@
+import { withClub } from "./clubScope";
 import api from "./axios";
 import { ADMIN_API_PREFIX } from "./config";
 import type {
@@ -12,61 +13,61 @@ import type {
 
 const BASE_URL = `${ADMIN_API_PREFIX}/club-info`;
 
-export async function getClubInfoOverview() {
-  const response = await api.get<ClubInfoOverview>(`${BASE_URL}/overview/`);
+export async function getClubInfoOverview(clubSlug: string) {
+  const response = await api.get<ClubInfoOverview>(withClub(`${BASE_URL}/overview/`, clubSlug));
   return response.data;
 }
 
-export async function getContactInfo() {
-  const response = await api.get<ContactInfo | null>(`${BASE_URL}/contact/`);
+export async function getContactInfo(clubSlug: string) {
+  const response = await api.get<ContactInfo | null>(withClub(`${BASE_URL}/contact/`, clubSlug));
   return response.data;
 }
 
-export async function saveContactInfo(payload: ContactInfoPayload) {
-  const response = await api.put<ContactInfo>(`${BASE_URL}/contact/`, payload);
+export async function saveContactInfo(payload: ContactInfoPayload, clubSlug: string) {
+  const response = await api.put<ContactInfo>(withClub(`${BASE_URL}/contact/`, clubSlug), payload);
   return response.data;
 }
 
-export async function getClubDocuments() {
-  const response = await api.get<ClubDocument[]>(`${BASE_URL}/documents/`);
+export async function getClubDocuments(clubSlug: string) {
+  const response = await api.get<ClubDocument[]>(withClub(`${BASE_URL}/documents/`, clubSlug));
   return response.data;
 }
 
-export async function createClubDocument(payload: ClubDocumentPayload) {
+export async function createClubDocument(payload: ClubDocumentPayload, clubSlug: string) {
   const formData = buildDocumentFormData(payload);
-  const response = await api.post<ClubDocument>(`${BASE_URL}/documents/`, formData);
+  const response = await api.post<ClubDocument>(withClub(`${BASE_URL}/documents/`, clubSlug), formData);
   return response.data;
 }
 
-export async function updateClubDocument(id: number, payload: ClubDocumentPayload) {
+export async function updateClubDocument(id: number, payload: ClubDocumentPayload, clubSlug: string) {
   const formData = buildDocumentFormData(payload);
-  const response = await api.patch<ClubDocument>(`${BASE_URL}/documents/${id}/`, formData);
+  const response = await api.patch<ClubDocument>(withClub(`${BASE_URL}/documents/${encodeURIComponent(id)}/`, clubSlug), formData);
   return response.data;
 }
 
-export async function deleteClubDocument(id: number) {
-  await api.delete(`${BASE_URL}/documents/${id}/`);
+export async function deleteClubDocument(id: number, clubSlug: string) {
+  await api.delete(withClub(`${BASE_URL}/documents/${encodeURIComponent(id)}/`, clubSlug));
 }
 
-export async function getClubLinks() {
-  const response = await api.get<ClubLink[]>(`${BASE_URL}/links/`);
+export async function getClubLinks(clubSlug: string) {
+  const response = await api.get<ClubLink[]>(withClub(`${BASE_URL}/links/`, clubSlug));
   return response.data;
 }
 
-export async function createClubLink(payload: ClubLinkPayload) {
+export async function createClubLink(payload: ClubLinkPayload, clubSlug: string) {
   const formData = buildLinkFormData(payload);
-  const response = await api.post<ClubLink>(`${BASE_URL}/links/`, formData);
+  const response = await api.post<ClubLink>(withClub(`${BASE_URL}/links/`, clubSlug), formData);
   return response.data;
 }
 
-export async function updateClubLink(id: number, payload: ClubLinkPayload) {
+export async function updateClubLink(id: number, payload: ClubLinkPayload, clubSlug: string) {
   const formData = buildLinkFormData(payload);
-  const response = await api.patch<ClubLink>(`${BASE_URL}/links/${id}/`, formData);
+  const response = await api.patch<ClubLink>(withClub(`${BASE_URL}/links/${encodeURIComponent(id)}/`, clubSlug), formData);
   return response.data;
 }
 
-export async function deleteClubLink(id: number) {
-  await api.delete(`${BASE_URL}/links/${id}/`);
+export async function deleteClubLink(id: number, clubSlug: string) {
+  await api.delete(withClub(`${BASE_URL}/links/${encodeURIComponent(id)}/`, clubSlug));
 }
 
 function buildDocumentFormData(payload: ClubDocumentPayload) {

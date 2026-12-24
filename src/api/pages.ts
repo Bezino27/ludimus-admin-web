@@ -1,3 +1,4 @@
+import { withClub } from "./clubScope";
 import api from "./axios";
 import { ADMIN_API_PREFIX } from "./config";
 import type {
@@ -130,23 +131,23 @@ function buildCategoryFormData(payload: AdminTeamCategoryPayload) {
   return formData;
 }
 
-export const getPages = async (): Promise<AdminPage[]> => {
+export const getPages = async (clubSlug: string): Promise<AdminPage[]> => {
   const response = await api.get<AdminPage[] | PaginatedPagesResponse>(
-    `${ADMIN_API_PREFIX}/pages/`
+    withClub(`${ADMIN_API_PREFIX}/pages/`, clubSlug)
   );
 
   return normalizeList(response.data);
 };
 
-export const getPage = async (id: number | string): Promise<AdminPage> => {
-  const response = await api.get<AdminPage>(`${ADMIN_API_PREFIX}/pages/${id}/`);
+export const getPage = async (id: number | string, clubSlug: string): Promise<AdminPage> => {
+  const response = await api.get<AdminPage>(withClub(`${ADMIN_API_PREFIX}/pages/${encodeURIComponent(id)}/`, clubSlug));
   return response.data;
 };
 
-export const getTeamCategories = async (): Promise<AdminTeamCategory[]> => {
+export const getTeamCategories = async (clubSlug: string): Promise<AdminTeamCategory[]> => {
   const response = await api.get<
     AdminTeamCategory[] | { results?: AdminTeamCategory[] }
-  >(`${ADMIN_API_PREFIX}/teams/categories/`);
+  >(withClub(`${ADMIN_API_PREFIX}/teams/categories/`, clubSlug));
 
   return normalizeList(response.data);
 };
@@ -171,11 +172,11 @@ export const getTeamCategoriesByClub = async (
 };
 
 export const createTeamCategory = async (
-  payload: AdminTeamCategoryPayload
+  payload: AdminTeamCategoryPayload, clubSlug: string
 ): Promise<AdminTeamCategory> => {
   if (hasFile(payload.hero_image)) {
     const response = await api.post<AdminTeamCategory>(
-      `${ADMIN_API_PREFIX}/teams/categories/`,
+      withClub(`${ADMIN_API_PREFIX}/teams/categories/`, clubSlug),
       buildCategoryFormData(payload)
     );
 
@@ -183,7 +184,7 @@ export const createTeamCategory = async (
   }
 
   const response = await api.post<AdminTeamCategory>(
-    `${ADMIN_API_PREFIX}/teams/categories/`,
+    withClub(`${ADMIN_API_PREFIX}/teams/categories/`, clubSlug),
     {
       ...payload,
       hero_image: undefined,
@@ -195,11 +196,11 @@ export const createTeamCategory = async (
 
 export const updateTeamCategory = async (
   id: number | string,
-  payload: AdminTeamCategoryPayload
+  payload: AdminTeamCategoryPayload, clubSlug: string
 ): Promise<AdminTeamCategory> => {
   if (hasFile(payload.hero_image)) {
     const response = await api.patch<AdminTeamCategory>(
-      `${ADMIN_API_PREFIX}/teams/categories/${id}/`,
+      withClub(`${ADMIN_API_PREFIX}/teams/categories/${encodeURIComponent(id)}/`, clubSlug),
       buildCategoryFormData(payload)
     );
 
@@ -207,7 +208,7 @@ export const updateTeamCategory = async (
   }
 
   const response = await api.patch<AdminTeamCategory>(
-    `${ADMIN_API_PREFIX}/teams/categories/${id}/`,
+    withClub(`${ADMIN_API_PREFIX}/teams/categories/${encodeURIComponent(id)}/`, clubSlug),
     {
       ...payload,
       hero_image: undefined,
@@ -217,8 +218,8 @@ export const updateTeamCategory = async (
   return response.data;
 };
 
-export const deleteTeamCategory = async (id: number | string) => {
-  await api.delete(`${ADMIN_API_PREFIX}/teams/categories/${id}/`);
+export const deleteTeamCategory = async (id: number | string, clubSlug: string) => {
+  await api.delete(withClub(`${ADMIN_API_PREFIX}/teams/categories/${encodeURIComponent(id)}/`, clubSlug));
 };
 
 export const getCurrentClubSeason = async (
@@ -248,10 +249,10 @@ export const updateCurrentClubSeason = async (
 };
 
 export const createPage = async (
-  payload: CreateAdminPagePayload
+  payload: CreateAdminPagePayload, clubSlug: string
 ): Promise<AdminPage> => {
   const response = await api.post<AdminPage>(
-    `${ADMIN_API_PREFIX}/pages/`,
+    withClub(`${ADMIN_API_PREFIX}/pages/`, clubSlug),
     payload
   );
   return response.data;
@@ -259,43 +260,43 @@ export const createPage = async (
 
 export const updatePage = async (
   id: number | string,
-  payload: AdminPagePayload
+  payload: AdminPagePayload, clubSlug: string
 ): Promise<AdminPage> => {
   const response = await api.patch<AdminPage>(
-    `${ADMIN_API_PREFIX}/pages/${id}/`,
+    withClub(`${ADMIN_API_PREFIX}/pages/${encodeURIComponent(id)}/`, clubSlug),
     payload
   );
   return response.data;
 };
 
-export const deletePage = async (id: number | string) => {
-  await api.delete(`${ADMIN_API_PREFIX}/pages/${id}/`);
+export const deletePage = async (id: number | string, clubSlug: string) => {
+  await api.delete(withClub(`${ADMIN_API_PREFIX}/pages/${encodeURIComponent(id)}/`, clubSlug));
 };
 
 export const getPageSections = async (
-  pageId: number | string
+  pageId: number | string, clubSlug: string
 ): Promise<AdminPageSection[]> => {
   const response = await api.get<AdminPageSection[] | PaginatedSectionsResponse>(
-    `${ADMIN_API_PREFIX}/pages/sections/?page=${pageId}`
+    withClub(`${ADMIN_API_PREFIX}/pages/sections/?page=${encodeURIComponent(pageId)}`, clubSlug)
   );
 
   return normalizeList(response.data).sort((a, b) => a.order - b.order);
 };
 
 export const getPageSectionOptions = async (
-  pageId: number | string
+  pageId: number | string, clubSlug: string
 ): Promise<SectionOptionsResponse> => {
   const response = await api.get<SectionOptionsResponse>(
-    `${ADMIN_API_PREFIX}/pages/section-options/?page=${pageId}`
+    withClub(`${ADMIN_API_PREFIX}/pages/section-options/?page=${encodeURIComponent(pageId)}`, clubSlug)
   );
   return response.data;
 };
 
 export const createPageSection = async (
-  payload: CreatePageSectionPayload
+  payload: CreatePageSectionPayload, clubSlug: string
 ): Promise<AdminPageSection> => {
   const response = await api.post<AdminPageSection>(
-    `${ADMIN_API_PREFIX}/pages/sections/`,
+    withClub(`${ADMIN_API_PREFIX}/pages/sections/`, clubSlug),
     payload
   );
   return response.data;
@@ -303,20 +304,20 @@ export const createPageSection = async (
 
 export const updatePageSection = async (
   id: number | string,
-  payload: UpdatePageSectionPayload
+  payload: UpdatePageSectionPayload, clubSlug: string
 ): Promise<AdminPageSection> => {
   const hasUpload = hasFile(payload.image) || hasFile(payload.file);
 
   if (hasUpload) {
     const response = await api.patch<AdminPageSection>(
-      `${ADMIN_API_PREFIX}/pages/sections/${id}/`,
+      withClub(`${ADMIN_API_PREFIX}/pages/sections/${encodeURIComponent(id)}/`, clubSlug),
       buildSectionFormData(payload)
     );
     return response.data;
   }
 
   const response = await api.patch<AdminPageSection>(
-    `${ADMIN_API_PREFIX}/pages/sections/${id}/`,
+    withClub(`${ADMIN_API_PREFIX}/pages/sections/${encodeURIComponent(id)}/`, clubSlug),
     {
       section_type: payload.section_type,
       pre_title: payload.pre_title,
@@ -331,15 +332,15 @@ export const updatePageSection = async (
   return response.data;
 };
 
-export const deletePageSection = async (id: number | string) => {
-  await api.delete(`${ADMIN_API_PREFIX}/pages/sections/${id}/`);
+export const deletePageSection = async (id: number | string, clubSlug: string) => {
+  await api.delete(withClub(`${ADMIN_API_PREFIX}/pages/sections/${encodeURIComponent(id)}/`, clubSlug));
 };
 
 export const reorderPageSections = async (
-  items: PageSectionReorderItem[]
+  items: PageSectionReorderItem[], clubSlug: string
 ): Promise<AdminPageSection[]> => {
   const response = await api.patch<AdminPageSection[] | PaginatedSectionsResponse>(
-    `${ADMIN_API_PREFIX}/pages/sections/reorder/`,
+    withClub(`${ADMIN_API_PREFIX}/pages/sections/reorder/`, clubSlug),
     { items }
   );
 
@@ -347,28 +348,28 @@ export const reorderPageSections = async (
 };
 
 export const getPageSectionItems = async (
-  sectionId: number | string
+  sectionId: number | string, clubSlug: string
 ): Promise<AdminPageSectionItem[]> => {
   const response = await api.get<
     AdminPageSectionItem[] | PaginatedSectionItemsResponse
-  >(`${ADMIN_API_PREFIX}/pages/section-items/?section=${sectionId}`);
+  >(withClub(`${ADMIN_API_PREFIX}/pages/section-items/?section=${encodeURIComponent(sectionId)}`, clubSlug));
 
   return normalizeList(response.data).sort((a, b) => a.order - b.order);
 };
 
 export const createPageSectionItem = async (
-  payload: CreatePageSectionItemPayload
+  payload: CreatePageSectionItemPayload, clubSlug: string
 ): Promise<AdminPageSectionItem> => {
   if (hasFile(payload.file)) {
     const response = await api.post<AdminPageSectionItem>(
-      `${ADMIN_API_PREFIX}/pages/section-items/`,
+      withClub(`${ADMIN_API_PREFIX}/pages/section-items/`, clubSlug),
       buildSectionItemFormData(payload)
     );
     return response.data;
   }
 
   const response = await api.post<AdminPageSectionItem>(
-    `${ADMIN_API_PREFIX}/pages/section-items/`,
+    withClub(`${ADMIN_API_PREFIX}/pages/section-items/`, clubSlug),
     payload
   );
   return response.data;
@@ -376,18 +377,18 @@ export const createPageSectionItem = async (
 
 export const updatePageSectionItem = async (
   id: number | string,
-  payload: UpdatePageSectionItemPayload
+  payload: UpdatePageSectionItemPayload, clubSlug: string
 ): Promise<AdminPageSectionItem> => {
   if (hasFile(payload.file)) {
     const response = await api.patch<AdminPageSectionItem>(
-      `${ADMIN_API_PREFIX}/pages/section-items/${id}/`,
+      withClub(`${ADMIN_API_PREFIX}/pages/section-items/${encodeURIComponent(id)}/`, clubSlug),
       buildSectionItemFormData(payload)
     );
     return response.data;
   }
 
   const response = await api.patch<AdminPageSectionItem>(
-    `${ADMIN_API_PREFIX}/pages/section-items/${id}/`,
+    withClub(`${ADMIN_API_PREFIX}/pages/section-items/${encodeURIComponent(id)}/`, clubSlug),
     {
       title: payload.title,
       url: payload.url ?? "",
@@ -399,35 +400,35 @@ export const updatePageSectionItem = async (
   return response.data;
 };
 
-export const deletePageSectionItem = async (id: number | string) => {
-  await api.delete(`${ADMIN_API_PREFIX}/pages/section-items/${id}/`);
+export const deletePageSectionItem = async (id: number | string, clubSlug: string) => {
+  await api.delete(withClub(`${ADMIN_API_PREFIX}/pages/section-items/${encodeURIComponent(id)}/`, clubSlug));
 };
 
 export const reorderPageSectionItems = async (
-  items: PageSectionItemReorderItem[]
+  items: PageSectionItemReorderItem[], clubSlug: string
 ): Promise<AdminPageSectionItem[]> => {
   const response = await api.patch<
     AdminPageSectionItem[] | PaginatedSectionItemsResponse
-  >(`${ADMIN_API_PREFIX}/pages/section-items/reorder/`, { items });
+  >(withClub(`${ADMIN_API_PREFIX}/pages/section-items/reorder/`, clubSlug), { items });
 
   return normalizeList(response.data).sort((a, b) => a.order - b.order);
 };
 
 export const getPageSectionContactItems = async (
-  sectionId: number | string
+  sectionId: number | string, clubSlug: string
 ): Promise<AdminPageSectionContactItem[]> => {
   const response = await api.get<
     AdminPageSectionContactItem[] | PaginatedContactItemsResponse
-  >(`${ADMIN_API_PREFIX}/pages/section-contact-items/?section=${sectionId}`);
+  >(withClub(`${ADMIN_API_PREFIX}/pages/section-contact-items/?section=${encodeURIComponent(sectionId)}`, clubSlug));
 
   return normalizeList(response.data).sort((a, b) => a.order - b.order);
 };
 
 export const createPageSectionContactItem = async (
-  payload: CreatePageSectionContactItemPayload
+  payload: CreatePageSectionContactItemPayload, clubSlug: string
 ): Promise<AdminPageSectionContactItem> => {
   const response = await api.post<AdminPageSectionContactItem>(
-    `${ADMIN_API_PREFIX}/pages/section-contact-items/`,
+    withClub(`${ADMIN_API_PREFIX}/pages/section-contact-items/`, clubSlug),
     payload
   );
   return response.data;
@@ -435,17 +436,17 @@ export const createPageSectionContactItem = async (
 
 export const updatePageSectionContactItem = async (
   id: number | string,
-  payload: UpdatePageSectionContactItemPayload
+  payload: UpdatePageSectionContactItemPayload, clubSlug: string
 ): Promise<AdminPageSectionContactItem> => {
   const response = await api.patch<AdminPageSectionContactItem>(
-    `${ADMIN_API_PREFIX}/pages/section-contact-items/${id}/`,
+    withClub(`${ADMIN_API_PREFIX}/pages/section-contact-items/${encodeURIComponent(id)}/`, clubSlug),
     payload
   );
   return response.data;
 };
 
-export const deletePageSectionContactItem = async (id: number | string) => {
-  await api.delete(`${ADMIN_API_PREFIX}/pages/section-contact-items/${id}/`);
+export const deletePageSectionContactItem = async (id: number | string, clubSlug: string) => {
+  await api.delete(withClub(`${ADMIN_API_PREFIX}/pages/section-contact-items/${encodeURIComponent(id)}/`, clubSlug));
 };
 
 // # TRAINING LOCATIONS
@@ -461,10 +462,10 @@ export const getTrainingLocations = async (
 };
 
 export const createTrainingLocation = async (
-  payload: import("../types/page").AdminTrainingLocationPayload
+  payload: import("../types/page").AdminTrainingLocationPayload, clubSlug: string
 ) => {
   const response = await api.post<import("../types/page").AdminTrainingLocation>(
-    `${ADMIN_API_PREFIX}/teams/training-locations/`,
+    withClub(`${ADMIN_API_PREFIX}/teams/training-locations/`, clubSlug),
     payload
   );
   return response.data;
@@ -472,17 +473,17 @@ export const createTrainingLocation = async (
 
 export const updateTrainingLocation = async (
   id: number,
-  payload: import("../types/page").AdminTrainingLocationPayload
+  payload: import("../types/page").AdminTrainingLocationPayload, clubSlug: string
 ) => {
   const response = await api.patch<import("../types/page").AdminTrainingLocation>(
-    `${ADMIN_API_PREFIX}/teams/training-locations/${id}/`,
+    withClub(`${ADMIN_API_PREFIX}/teams/training-locations/${encodeURIComponent(id)}/`, clubSlug),
     payload
   );
   return response.data;
 };
 
-export const deleteTrainingLocation = async (id: number) => {
-  await api.delete(`${ADMIN_API_PREFIX}/teams/training-locations/${id}/`);
+export const deleteTrainingLocation = async (id: number, clubSlug: string) => {
+  await api.delete(withClub(`${ADMIN_API_PREFIX}/teams/training-locations/${encodeURIComponent(id)}/`, clubSlug));
 };
 
 // # CATEGORY TRAININGS

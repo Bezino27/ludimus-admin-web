@@ -9,6 +9,15 @@
   box-sizing: border-box;
 }
 
+.pageHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  min-width: 0;
+}
+
 .header {
   display: flex;
   flex-direction: column;
@@ -23,6 +32,33 @@
   font-weight: 800;
   color: #111827;
   letter-spacing: -0.02em;
+}
+
+/* Club section header matches the Club Information page. */
+.clubHeader {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.clubName {
+  margin: 0 0 8px;
+  color: #6b7280;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.clubHeader .title {
+  font-size: 36px;
+  line-height: 1.05;
+  letter-spacing: normal;
+}
+
+.clubHeader .subtitle { margin-top: 8px; }
+
+@media (max-width: 760px) {
+  .clubHeader .title { font-size: 30px; }
 }
 
 .subtitle {

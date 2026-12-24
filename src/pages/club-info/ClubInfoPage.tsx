@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useClub } from "../../context/ClubContext";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
   createClubDocument,
@@ -35,6 +36,8 @@ const emptyContactForm: ContactInfoPayload = {
 };
 
 export default function ClubInfoPage() {
+  const { activeClub } = useClub();
+  const clubSlug = activeClub?.slug ?? "";
   const [activeTab, setActiveTab] = useState<ActiveTab>("contact");
   const [overview, setOverview] = useState<ClubInfoOverview | null>(null);
   const [contactForm, setContactForm] = useState<ContactInfoPayload>(emptyContactForm);
@@ -67,12 +70,12 @@ export default function ClubInfoPage() {
     return "Klubové odkazy";
   }, [activeTab]);
 
-  async function loadData() {
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const data = await getClubInfoOverview();
+      const data = await getClubInfoOverview(clubSlug);
       setOverview(data);
 
       if (data.contact) {
@@ -95,11 +98,11 @@ export default function ClubInfoPage() {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [clubSlug]);
 
   useEffect(() => {
     void loadData();
-  }, []);
+  }, [loadData]);
 
   async function handleSaveContact(event: FormEvent) {
     event.preventDefault();
@@ -107,7 +110,7 @@ export default function ClubInfoPage() {
     setErrorMessage("");
 
     try {
-      await saveContactInfo(contactForm);
+      await saveContactInfo(contactForm, clubSlug);
       await loadData();
     } catch {
       setErrorMessage("Nepodarilo sa uložiť kontaktné informácie.");
@@ -123,9 +126,9 @@ export default function ClubInfoPage() {
 
     try {
       if (documentForm.id) {
-        await updateClubDocument(documentForm.id, documentForm);
+        await updateClubDocument(documentForm.id, documentForm, clubSlug);
       } else {
-        await createClubDocument(documentForm);
+        await createClubDocument(documentForm, clubSlug);
       }
 
       resetDocumentForm();
@@ -144,7 +147,7 @@ export default function ClubInfoPage() {
     setErrorMessage("");
 
     try {
-      await deleteClubDocument(id);
+      await deleteClubDocument(id, clubSlug);
       await loadData();
     } catch {
       setErrorMessage("Nepodarilo sa zmazať dokument.");
@@ -180,9 +183,9 @@ export default function ClubInfoPage() {
 
     try {
       if (linkForm.id) {
-        await updateClubLink(linkForm.id, linkForm);
+        await updateClubLink(linkForm.id, linkForm, clubSlug);
       } else {
-        await createClubLink(linkForm);
+        await createClubLink(linkForm, clubSlug);
       }
 
       resetLinkForm();
@@ -201,7 +204,7 @@ export default function ClubInfoPage() {
     setErrorMessage("");
 
     try {
-      await deleteClubLink(id);
+      await deleteClubLink(id, clubSlug);
       await loadData();
     } catch {
       setErrorMessage("Nepodarilo sa zmazať odkaz.");

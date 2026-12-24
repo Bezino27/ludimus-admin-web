@@ -4,8 +4,7 @@ import { createPoll } from "../../api/polls";
 import PollForm from "../../components/PollForm";
 import AdminCard from "../../components/layout/AdminCard";
 import AdminPage from "../../components/layout/AdminPage";
-import { useAuth } from "../../context/useAuth";
-import type { Membership } from "../../types/auth";
+import { useClub } from "../../context/ClubContext";
 import type { PollPayload } from "../../types/poll";
 
 type ApiErrorResponse = {
@@ -15,8 +14,7 @@ type ApiErrorResponse = {
 
 export default function PollCreatePage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const selectedClub = (user?.memberships?.[0] as Membership | undefined) ?? null;
+  const { activeClub: selectedClub } = useClub();
 
   const handleSubmit = async (payload: PollPayload) => {
     if (!selectedClub) {
@@ -27,8 +25,8 @@ export default function PollCreatePage() {
     try {
       await createPoll({
         ...payload,
-        club: selectedClub.club_id,
-      });
+        club: selectedClub.id,
+      }, selectedClub?.slug ?? "");
 
       navigate("/polls");
     } catch (error: unknown) {
@@ -60,12 +58,12 @@ export default function PollCreatePage() {
   }
 
   return (
-    <AdminPage title="Nová anketa" subtitle="Vytvárate novú klubovú anketu.">
+    <AdminPage title="Nová anketa" clubName={selectedClub.name}>
       <AdminCard>
         <PollForm
           onSubmit={handleSubmit}
           submitLabel="Vytvoriť anketu"
-          clubId={selectedClub.club_id}
+          clubId={selectedClub.id}
         />
       </AdminCard>
     </AdminPage>

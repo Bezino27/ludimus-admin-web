@@ -9,10 +9,8 @@ import {
   patchAdminPartner,
   updateAdminPartner,
 } from "../../api/partners";
-import { getCurrentClubSeason } from "../../api/pages";
-import { useAuth } from "../../context/useAuth";
+import { useClub } from "../../context/ClubContext";
 import { useConfirm } from "../../components/confirmation/useConfirm";
-import type { AdminClubSeason } from "../../types/page";
 import type {
   AdminPartner,
   AdminPartnerPayload,
@@ -20,12 +18,6 @@ import type {
   PartnerTierOption,
 } from "../../types/partner";
 import styles from "./PartnersPage.module.css";
-
-type MinimalMembership = {
-  is_active: boolean;
-  club_slug?: string;
-  club_name?: string;
-};
 
 const FALLBACK_TIERS: PartnerTierOption[] = [
   { value: "", label: "Bez rozdelenia" },
@@ -55,14 +47,10 @@ const emptyForm = {
 
 export default function PartnersPage() {
   const confirmAction = useConfirm();
-  const { user } = useAuth();
+  const { activeClub } = useClub();
 
-  const memberships = (user?.memberships ?? []) as MinimalMembership[];
-  const activeClub =
-    memberships.find((membership) => membership.is_active) ?? memberships[0];
-  const activeClubSlug = activeClub?.club_slug || "";
+  const activeClubSlug = activeClub?.slug || "";
 
-  const [clubSeason, setClubSeason] = useState<AdminClubSeason | null>(null);
   const [partners, setPartners] = useState<AdminPartner[]>([]);
   const [tierOptions, setTierOptions] =
     useState<PartnerTierOption[]>(FALLBACK_TIERS);
@@ -146,15 +134,13 @@ export default function PartnersPage() {
     setErrorMessage("");
 
     try {
-      const [partnerData, tierData, seasonData] = await Promise.all([
+      const [partnerData, tierData] = await Promise.all([
         getAdminPartners(activeClubSlug),
         getPartnerTierOptions().catch(() => FALLBACK_TIERS),
-        getCurrentClubSeason(activeClubSlug),
       ]);
 
       setPartners(partnerData);
       setTierOptions(tierData.length ? tierData : FALLBACK_TIERS);
-      setClubSeason(seasonData);
     } catch (error) {
       console.error(error);
       setErrorMessage("Nepodarilo sa načítať partnerov.");
@@ -227,12 +213,12 @@ export default function PartnersPage() {
   }
 
   function buildPayload(): AdminPartnerPayload {
-    if (!clubSeason?.club) {
+    if (!activeClub) {
       throw new Error("Chýba klub.");
     }
 
     return {
-      club: clubSeason.club,
+      club: activeClub.id,
       name: form.name,
       website: form.website,
       logo_url: form.logo_url,
@@ -253,10 +239,10 @@ export default function PartnersPage() {
       const payload = buildPayload();
 
       if (form.id) {
-        await updateAdminPartner(form.id, payload);
+        await updateAdminPartner(form.id, payload, activeClubSlug);
         setMessage("Partner bol upravený.");
       } else {
-        await createAdminPartner(payload);
+        await createAdminPartner(payload, activeClubSlug);
         setMessage("Partner bol vytvorený.");
       }
 
@@ -288,7 +274,7 @@ export default function PartnersPage() {
     setErrorMessage("");
 
     try {
-      await deleteAdminPartner(partner.id);
+      await deleteAdminPartner(partner.id, activeClubSlug);
 
       if (selectedPartner?.id === partner.id) {
         resetForm();
@@ -313,7 +299,7 @@ export default function PartnersPage() {
     setErrorMessage("");
 
     try {
-      const updated = await moveAdminPartner(partner.id, direction);
+      const updated = await moveAdminPartner(partner.id, direction, activeClubSlug);
 
       if (updated.length) {
         setPartners(updated);
@@ -337,7 +323,7 @@ export default function PartnersPage() {
     setErrorMessage("");
 
     try {
-      await patchAdminPartner(partner.id, { tier });
+      await patchAdminPartner(partner.id, { tier }, activeClubSlug);
       setMessage("Typ partnera bol zmenený.");
       await loadData();
     } catch (error) {
@@ -359,7 +345,7 @@ export default function PartnersPage() {
     try {
       const updated = await patchAdminPartner(partner.id, {
         is_active: isActive,
-      });
+      }, activeClubSlug);
 
       setPartners((current) =>
         current.map((item) => (item.id === updated.id ? updated : item))
@@ -380,7 +366,7 @@ export default function PartnersPage() {
           <h1 className={styles.title}>Partneri</h1>
           <p className={styles.subtitle}>
             Správa partnerov pre klub{" "}
-            <strong>{activeClub?.club_name || "Aktívny klub"}</strong>.
+            <strong>{activeClub?.name || "Aktívny klub"}</strong>.
             Typ partnera je nepovinný.
           </p>
         </div>

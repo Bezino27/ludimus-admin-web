@@ -1,3 +1,4 @@
+import { useClub } from "../../context/ClubContext";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AxiosError } from "axios";
@@ -60,6 +61,8 @@ function pollToFormValues(poll: Poll): PollFormValues {
 }
 
 export default function PollEditPage() {
+  const { activeClub } = useClub();
+  const clubSlug = activeClub?.slug ?? "";
   const { id } = useParams();
   const navigate = useNavigate();
   const [poll, setPoll] = useState<Poll | null>(null);
@@ -73,7 +76,7 @@ export default function PollEditPage() {
       try {
         setLoading(true);
         setError("");
-        const data = await getPoll(id);
+        const data = await getPoll(id, clubSlug);
         setPoll(data);
       } catch (err) {
         console.error("LOAD POLL ERROR:", err);
@@ -84,7 +87,7 @@ export default function PollEditPage() {
     };
 
     fetchPoll();
-  }, [id]);
+  }, [id, clubSlug]);
 
   const handleSubmit = async (payload: PollPayload) => {
     if (!id || !poll || !poll.club) return;
@@ -93,7 +96,7 @@ export default function PollEditPage() {
       await updatePoll(id, {
         ...payload,
         club: poll.club,
-      });
+      }, clubSlug);
 
       navigate("/polls");
     } catch (submitError: unknown) {
@@ -118,7 +121,7 @@ export default function PollEditPage() {
 
   if (loading) {
     return (
-      <AdminPage title="Upraviť anketu" subtitle="Načítavam anketu...">
+      <AdminPage title="Upraviť anketu" clubName={activeClub?.name} subtitle="Načítavam anketu...">
         <AdminCard>Načítavam anketu...</AdminCard>
       </AdminPage>
     );
@@ -126,7 +129,7 @@ export default function PollEditPage() {
 
   if (error) {
     return (
-      <AdminPage title="Upraviť anketu" subtitle="Nepodarilo sa načítať dáta.">
+      <AdminPage title="Upraviť anketu" clubName={activeClub?.name} subtitle="Nepodarilo sa načítať dáta.">
         <AdminCard>{error}</AdminCard>
       </AdminPage>
     );
@@ -134,7 +137,7 @@ export default function PollEditPage() {
 
   if (!poll || !poll.club) {
     return (
-      <AdminPage title="Upraviť anketu" subtitle="Anketa neexistuje.">
+      <AdminPage title="Upraviť anketu" clubName={activeClub?.name} subtitle="Anketa neexistuje.">
         <AdminCard>Anketa neexistuje alebo nemá priradený klub.</AdminCard>
       </AdminPage>
     );
@@ -143,6 +146,7 @@ export default function PollEditPage() {
   return (
     <AdminPage
       title="Upraviť anketu"
+      clubName={activeClub?.name}
       subtitle={`Upravujete anketu: ${poll.question}`}
     >
       <AdminCard>

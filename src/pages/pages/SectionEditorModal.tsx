@@ -1,3 +1,4 @@
+import { useClub } from "../../context/ClubContext";
 import { useEffect, useMemo, useState } from "react";
 import { AxiosError } from "axios";
 import {
@@ -143,6 +144,8 @@ export default function SectionEditorModal({
   onSaved,
   onCreateSection,
 }: SectionEditorModalProps) {
+  const { activeClub } = useClub();
+  const clubSlug = activeClub?.slug ?? "";
   const [basicForm, setBasicForm] = useState<BasicForm>({
     section_type: section?.section_type ?? sectionOptions[0]?.value ?? "",
     pre_title: section?.pre_title ?? "",
@@ -212,7 +215,7 @@ export default function SectionEditorModal({
 
     try {
       setLoadingExtra(true);
-      const data = await getPageSectionItems(section.id);
+      const data = await getPageSectionItems(section.id, clubSlug);
       setItems(data);
       setItemDrafts(
         Object.fromEntries(
@@ -241,7 +244,7 @@ export default function SectionEditorModal({
 
     try {
       setLoadingExtra(true);
-      const data = await getPageSectionContactItems(section.id);
+      const data = await getPageSectionContactItems(section.id, clubSlug);
       setContactItems(data);
       setContactDrafts(
         Object.fromEntries(
@@ -275,7 +278,7 @@ export default function SectionEditorModal({
     loadSectionItems();
     loadContactItems();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section?.id]);
+  }, [section?.id, clubSlug]);
 
   const handleBasicChange = (
     event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -328,7 +331,7 @@ export default function SectionEditorModal({
         image: basicForm.image,
         is_active: basicForm.is_active,
         hide_when_empty: basicForm.hide_when_empty,
-      });
+      }, clubSlug);
 
       await onSaved("Sekcia bola uložená.");
     } catch (err) {
@@ -364,7 +367,7 @@ export default function SectionEditorModal({
         file: newItemForm.file,
         order: maxOrder + 1,
         is_active: newItemForm.is_active,
-      });
+      }, clubSlug);
 
       setNewItemForm({ title: "", url: "", file: null, is_active: true });
       await loadSectionItems();
@@ -391,7 +394,7 @@ export default function SectionEditorModal({
         file: draft.file,
         order: draft.order,
         is_active: draft.is_active,
-      });
+      }, clubSlug);
 
       await loadSectionItems();
       await onSaved("Položka bola uložená.");
@@ -410,7 +413,7 @@ export default function SectionEditorModal({
       setDeletingItemId(item.id);
       setError("");
 
-      await deletePageSectionItem(item.id);
+      await deletePageSectionItem(item.id, clubSlug);
       await loadSectionItems();
       await onSaved("Položka bola odstránená.");
     } catch (err) {
@@ -437,7 +440,7 @@ export default function SectionEditorModal({
         url: newContactForm.url,
         order: maxOrder + 1,
         is_active: newContactForm.is_active,
-      });
+      }, clubSlug);
 
       setNewContactForm({ contact_type: "text", value: "", url: "", is_active: true });
       await loadContactItems();
@@ -464,7 +467,7 @@ export default function SectionEditorModal({
         url: draft.url,
         order: draft.order,
         is_active: draft.is_active,
-      });
+      }, clubSlug);
 
       await loadContactItems();
       await onSaved("Kontaktná položka bola uložená.");
@@ -485,7 +488,7 @@ export default function SectionEditorModal({
       setDeletingItemId(item.id);
       setError("");
 
-      await deletePageSectionContactItem(item.id);
+      await deletePageSectionContactItem(item.id, clubSlug);
       await loadContactItems();
       await onSaved("Kontaktná položka bola odstránená.");
     } catch (err) {

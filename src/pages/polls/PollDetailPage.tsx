@@ -1,3 +1,4 @@
+import { useClub } from "../../context/ClubContext";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getPoll } from "../../api/polls";
@@ -36,6 +37,8 @@ function getOptionPercent(votes: number, totalVotes: number) {
 }
 
 export default function PollDetailPage() {
+  const { activeClub } = useClub();
+  const clubSlug = activeClub?.slug ?? "";
   const { id } = useParams();
   const [poll, setPoll] = useState<Poll | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,7 +51,7 @@ export default function PollDetailPage() {
       try {
         setLoading(true);
         setError("");
-        const data = await getPoll(id);
+        const data = await getPoll(id, clubSlug);
         setPoll(data);
       } catch (err) {
         console.error("Načítanie detailu ankety zlyhalo", err);
@@ -59,11 +62,11 @@ export default function PollDetailPage() {
     };
 
     loadPoll();
-  }, [id]);
+  }, [id, clubSlug]);
 
   if (loading) {
     return (
-      <AdminPage title="Detail ankety" subtitle="Načítavam anketu...">
+      <AdminPage title="Detail ankety" clubName={activeClub?.name} subtitle="Načítavam anketu...">
         <AdminCard>Načítavam anketu...</AdminCard>
       </AdminPage>
     );
@@ -71,7 +74,7 @@ export default function PollDetailPage() {
 
   if (error || !poll) {
     return (
-      <AdminPage title="Detail ankety" subtitle="Anketa nie je dostupná.">
+      <AdminPage title="Detail ankety" clubName={activeClub?.name} subtitle="Anketa nie je dostupná.">
         <AdminCard>{error || "Anketa neexistuje."}</AdminCard>
       </AdminPage>
     );
@@ -80,7 +83,7 @@ export default function PollDetailPage() {
   const totalVotes = getTotalVotes(poll);
 
   return (
-    <AdminPage title="Detail ankety" subtitle="Klubová anketa">
+    <AdminPage title="Detail ankety" clubName={activeClub?.name}>
       <div className={styles.page}>
         <article className={styles.card}>
           <div className={styles.content}>

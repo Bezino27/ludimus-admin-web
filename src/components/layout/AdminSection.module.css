@@ -1,0 +1,77 @@
+/* Shared compact cards and typography */
+.sectionTitle {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.metadata {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.metadata dt { font-weight: 750; }
+.metadata dd { margin: 5px 0 0; overflow-wrap: anywhere; }
+
+/* Navigation and form actions */
+.toolbar,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+
+.actions { margin-top: 16px; }
+
+/* Data tables */
+table.historyTable { min-width: 480px; }
+
+/* Compact list filters and summaries */
+.compactField label,
+.compactField > span:first-child { font-size: 12px; font-weight: 750; }
+
+.compactField :is(input, select):not([type="checkbox"]) {
+  min-height: 36px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.compactField input::placeholder { font-weight: 650; }
+
+.listStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  gap: 12px;
+}
+
+.listStats > div { min-height: 75px; padding: 13px 15px; gap: 7px; }
+
+/* Text navigation */
+.textNav {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: clamp(14px, 2.5vw, 26px);
+  border-bottom: 1px solid #e8e2df;
+}
+
+.textNav > button {
+  padding: 8px 1px 9px;
+  color: #4b4542;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.textNav > button:hover,
+.textNav > button:is([aria-current="page"], [aria-pressed="true"]) { color: #ad2631; }
+
+.textNav > button:is([aria-current="page"], [aria-pressed="true"]) { border-bottom-color: #ad2631; }

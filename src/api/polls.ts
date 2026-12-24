@@ -1,3 +1,4 @@
+import { withClub } from "./clubScope";
 import api from "./axios";
 import { ADMIN_API_PREFIX } from "./config";
 import type { Poll, PollPayload } from "../types/poll";
@@ -76,29 +77,22 @@ function serializePollPayload(payload: PollPayload) {
   return payload;
 }
 
-export const getPolls = async (clubSlug?: string): Promise<Poll[]> => {
-  const params = new URLSearchParams();
-
-  if (clubSlug) {
-    params.set("club", clubSlug);
-  }
-
-  const query = params.toString();
+export const getPolls = async (clubSlug: string): Promise<Poll[]> => {
   const response = await api.get<Poll[] | PaginatedPollsResponse>(
-    `${ADMIN_API_PREFIX}/polls/${query ? `?${query}` : ""}`
+    withClub(`${ADMIN_API_PREFIX}/polls/`, clubSlug)
   );
 
   return normalizePollsResponse(response.data);
 };
 
-export const getPoll = async (id: number | string): Promise<Poll> => {
-  const response = await api.get<Poll>(`${ADMIN_API_PREFIX}/polls/${id}/`);
+export const getPoll = async (id: number | string, clubSlug: string): Promise<Poll> => {
+  const response = await api.get<Poll>(withClub(`${ADMIN_API_PREFIX}/polls/${encodeURIComponent(id)}/`, clubSlug));
   return response.data;
 };
 
-export const createPoll = async (payload: PollPayload): Promise<Poll> => {
+export const createPoll = async (payload: PollPayload, clubSlug: string): Promise<Poll> => {
   const response = await api.post<Poll>(
-    `${ADMIN_API_PREFIX}/polls/`,
+    withClub(`${ADMIN_API_PREFIX}/polls/`, clubSlug),
     serializePollPayload(payload)
   );
   return response.data;
@@ -106,15 +100,15 @@ export const createPoll = async (payload: PollPayload): Promise<Poll> => {
 
 export const updatePoll = async (
   id: number | string,
-  payload: PollPayload
+  payload: PollPayload, clubSlug: string
 ): Promise<Poll> => {
   const response = await api.put<Poll>(
-    `${ADMIN_API_PREFIX}/polls/${id}/`,
+    withClub(`${ADMIN_API_PREFIX}/polls/${encodeURIComponent(id)}/`, clubSlug),
     serializePollPayload(payload)
   );
   return response.data;
 };
 
-export const deletePoll = async (id: number | string) => {
-  await api.delete(`${ADMIN_API_PREFIX}/polls/${id}/`);
+export const deletePoll = async (id: number | string, clubSlug: string) => {
+  await api.delete(withClub(`${ADMIN_API_PREFIX}/polls/${encodeURIComponent(id)}/`, clubSlug));
 };

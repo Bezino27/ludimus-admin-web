@@ -7,6 +7,15 @@ export type Membership = {
   is_active: boolean;
 };
 
+export type AvailableClub = {
+  id: number;
+  slug: string;
+  name: string;
+  is_active: boolean;
+  roles: string[];
+  capabilities: string[];
+};
+
 export type MeResponse = {
   id: number;
   username: string;
@@ -14,6 +23,9 @@ export type MeResponse = {
   last_name: string;
   email: string;
   memberships: Membership[];
+  is_platform_admin: boolean;
+  platform_capabilities: string[];
+  available_clubs: AvailableClub[];
 };
 
 export type LoginResponse = {

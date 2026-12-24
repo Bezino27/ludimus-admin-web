@@ -1,3 +1,4 @@
+import { useClub } from "../../context/ClubContext";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AxiosError } from "axios";
@@ -13,6 +14,8 @@ type ApiErrorResponse = {
 };
 
 export default function PostEditPage() {
+  const { activeClub } = useClub();
+  const clubSlug = activeClub?.slug ?? "";
   const { id } = useParams();
   const navigate = useNavigate();
   const [post, setPost] = useState<AdminPost | null>(null);
@@ -23,7 +26,7 @@ export default function PostEditPage() {
       if (!id) return;
 
       try {
-        const data = await getPostDetail(id);
+        const data = await getPostDetail(id, clubSlug);
         setPost(data);
       } catch (error) {
         console.error("LOAD POST ERROR:", error);
@@ -33,7 +36,7 @@ export default function PostEditPage() {
     };
 
     fetchPost();
-  }, [id]);
+  }, [id, clubSlug]);
 
   const handleSubmit = async (values: PostFormValues) => {
     if (!id || !post) return;
@@ -51,7 +54,7 @@ export default function PostEditPage() {
         meta_title: values.meta_title,
         meta_description: values.meta_description,
         is_featured: values.is_featured,
-      });
+      }, clubSlug);
 
       navigate("/posts");
     } catch (error: unknown) {
@@ -74,7 +77,7 @@ export default function PostEditPage() {
 
   if (loading) {
     return (
-      <AdminPage title="Upraviť článok" subtitle="Načítavam článok...">
+      <AdminPage title="Upraviť článok" clubName={activeClub?.name} subtitle="Načítavam článok...">
         <AdminCard>Načítavam článok...</AdminCard>
       </AdminPage>
     );
@@ -82,7 +85,7 @@ export default function PostEditPage() {
 
   if (!post) {
     return (
-      <AdminPage title="Upraviť článok" subtitle="Článok neexistuje.">
+      <AdminPage title="Upraviť článok" clubName={activeClub?.name} subtitle="Článok neexistuje.">
         <AdminCard>Článok neexistuje.</AdminCard>
       </AdminPage>
     );
@@ -91,6 +94,7 @@ export default function PostEditPage() {
   return (
     <AdminPage
       title="Upraviť článok"
+      clubName={activeClub?.name}
       subtitle={`Upravujete článok: ${post.title}`}
     >
       <AdminCard>

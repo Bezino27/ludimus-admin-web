@@ -1,3 +1,4 @@
+import { useClub } from "../../context/ClubContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getPublicPageUrl } from "../../api/config";
@@ -201,6 +202,9 @@ function clamp(value: number, min: number, max: number) {
 }
 
 export default function PageDetailPage() {
+  const { activeClub, hasCapability } = useClub();
+  const clubSlug = activeClub?.slug ?? "";
+  const canManageTeams = hasCapability("teams.manage");
   const confirmAction = useConfirm();
   const { id } = useParams();
   const location = useLocation();
@@ -263,7 +267,7 @@ export default function PageDetailPage() {
       setLoading(true);
       setError("");
 
-      const data = await getPage(id);
+      const data = await getPage(id, clubSlug);
       setPage(data);
       setFormValues(toPayload(data));
     } catch (err) {
@@ -272,7 +276,7 @@ export default function PageDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, clubSlug]);
 
   const loadSections = useCallback(async () => {
     if (!id) return;
@@ -281,7 +285,7 @@ export default function PageDetailPage() {
       setSectionsLoading(true);
       setSectionsError("");
 
-      const data = await getPageSections(id);
+      const data = await getPageSections(id, clubSlug);
       setSections(renumberSections(data));
     } catch (err) {
       console.error("Načítanie sekcií zlyhalo", err);
@@ -289,25 +293,26 @@ export default function PageDetailPage() {
     } finally {
       setSectionsLoading(false);
     }
-  }, [id]);
+  }, [id, clubSlug]);
 
   const loadSectionOptions = useCallback(async () => {
     if (!id) return;
 
     try {
-      const data = await getPageSectionOptions(id);
+      const data = await getPageSectionOptions(id, clubSlug);
       setSectionOptions(data.items);
     } catch (err) {
       console.error("Načítanie typov sekcií zlyhalo", err);
       setSectionOptions([]);
     }
-  }, [id]);
+  }, [id, clubSlug]);
 
   useEffect(() => {
+    if (!canManageTeams || !clubSlug) return;
     const loadCategories = async () => {
       try {
         setCategoriesLoading(true);
-        const data = await getTeamCategories();
+        const data = await getTeamCategories(clubSlug);
         setTeamCategories(data);
       } catch (err) {
         console.error("Načítanie kategórií zlyhalo", err);
@@ -317,7 +322,7 @@ export default function PageDetailPage() {
     };
 
     loadCategories();
-  }, []);
+  }, [clubSlug, canManageTeams]);
 
   useEffect(() => {
     loadDetail();
@@ -378,7 +383,7 @@ export default function PageDetailPage() {
       setError("");
       setSuccessMessage("");
 
-      await updatePage(id, formValues);
+      await updatePage(id, formValues, clubSlug);
       await loadDetail();
       setSuccessMessage("Stránka bola uložená.");
     } catch (err) {
@@ -410,7 +415,7 @@ export default function PageDetailPage() {
     try {
       setDeletingPage(true);
       setError("");
-      await deletePage(id);
+      await deletePage(id, clubSlug);
       navigate("/pages", {
         replace: true,
         state: { successMessage: "Stránka bola odstránená." },
@@ -440,7 +445,7 @@ export default function PageDetailPage() {
         nextSections.map((section) => ({
           id: section.id,
           order: section.order,
-        }))
+        })), clubSlug
       );
 
       setSections(renumberSections(savedSections));
@@ -499,7 +504,7 @@ export default function PageDetailPage() {
       setSectionsError("");
       setSuccessMessage("");
 
-      await deletePageSection(section.id);
+      await deletePageSection(section.id, clubSlug);
 
       const remainingSections = renumberSections(
         sections.filter((item) => item.id !== section.id)
@@ -510,7 +515,7 @@ export default function PageDetailPage() {
           remainingSections.map((item) => ({
             id: item.id,
             order: item.order,
-          }))
+          })), clubSlug
         );
         setSections(renumberSections(savedSections));
       } else {
@@ -1129,7 +1134,7 @@ export default function PageDetailPage() {
             await createPageSection({
               ...payload,
               order: maxOrder + 1,
-            });
+            }, clubSlug);
           }}
           onSaved={async (message) => {
             setSectionModal(null);

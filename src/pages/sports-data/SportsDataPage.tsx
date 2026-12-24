@@ -30,7 +30,7 @@ import {
   type AdminSzfbWatchSettingsPayload,
   type SzfbSyncStatus,
 } from "../../api/szfb";
-import { useAuth } from "../../context/useAuth";
+import { useClub } from "../../context/ClubContext";
 import styles from "./SportsDataPage.module.css";
 
 type PanelType = "league" | "team" | "players";
@@ -215,7 +215,14 @@ function toOptionalNumber(value: string) {
 }
 
 export default function SportsDataPage() {
-  const { user } = useAuth();
+  const { activeClub, hasCapability, isPlatformAdmin } = useClub();
+  const canManageAutoSync = hasCapability("szfb.sync.automatic");
+  const canSyncManually = hasCapability("szfb.sync.manual");
+  const canConfigureCompetitions = hasCapability("szfb.competitions.configure");
+  const canDeleteWatches = hasCapability("szfb.watches.delete");
+  const canManagePlayers = hasCapability("szfb.players.manage");
+  const canManageStandingZones = hasCapability("szfb.standing_zones.manage");
+  const canManageBranding = hasCapability("szfb.branding.manage");
   const [competitions, setCompetitions] = useState<AdminSzfbCompetition[]>([]);
   const [autoSyncByWatch, setAutoSyncByWatch] = useState<
     Record<number, AdminSzfbWatchAutoSyncConfig>
@@ -276,10 +283,7 @@ export default function SportsDataPage() {
   const [isStandingZoneLoading, setIsStandingZoneLoading] = useState(false);
   const [isSavingStandingZones, setIsSavingStandingZones] = useState(false);
 
-  const activeClub =
-    user?.memberships?.find((membership) => membership.is_active) ??
-    user?.memberships?.[0];
-  const activeClubSlug = activeClub?.club_slug || "";
+  const activeClubSlug = activeClub?.slug || "";
 
   const hasRunningSync = useMemo(
     () =>
@@ -356,7 +360,7 @@ export default function SportsDataPage() {
 
   const loadWatchAutoSyncConfigs = useCallback(
     async (items: AdminSzfbCompetition[]) => {
-      if (!activeClubSlug) return;
+      if (!activeClubSlug || !canManageAutoSync) return;
       const watches = items.flatMap((competition) => competition.watched_teams);
       const results = await Promise.allSettled(
         watches.map((watch) =>
@@ -371,7 +375,7 @@ export default function SportsDataPage() {
         }
       });
     },
-    [activeClubSlug, applyWatchAutoSyncConfig]
+    [activeClubSlug, applyWatchAutoSyncConfig, canManageAutoSync]
   );
 
   const loadCompetitions = useCallback(async () => {
@@ -739,6 +743,7 @@ export default function SportsDataPage() {
   }, [hasRunningSync, loadCompetitions]);
 
   const handleAutoSyncSave = async (watchId: number) => {
+    if (!canManageAutoSync) return;
     const form = autoSyncFormsByWatch[watchId];
     if (!activeClubSlug || autoSyncBusyWatchId || !form) {
       return;
@@ -767,6 +772,7 @@ export default function SportsDataPage() {
   };
 
   const handleDeleteWatch = async (watch: AdminSzfbTeamWatch) => {
+    if (!canDeleteWatches) return;
     if (!activeClubSlug || deletingWatchId) return;
     if (!window.confirm(`Naozaj chcete odstrániť sledovanie „${watch.label}“?`)) return;
 
@@ -785,16 +791,14 @@ export default function SportsDataPage() {
   };
 
   const handleSync = async (competitionId: number) => {
+    const competition = competitions.find((item) => item.id === competitionId);
+    if (!canSyncManually || !competition || (!isPlatformAdmin && !competition.watched_teams.some((watch) => watch.is_active))) return;
     setSyncingCompetitionId(competitionId);
     setActionMessage("Spúšťam synchronizáciu...");
 
     try {
-      await startAdminSzfbCompetitionSync(competitionId);
-      const competition = competitions.find((item) => item.id === competitionId);
-
-      if (competition) {
-        clearCompetitionDetailCache(competition);
-      }
+      await startAdminSzfbCompetitionSync(competitionId, activeClubSlug);
+      clearCompetitionDetailCache(competition);
 
       setActionMessage("Synchronizácia bola spustená.");
       await loadCompetitions();
@@ -865,6 +869,7 @@ export default function SportsDataPage() {
   );
 
   const openTeamBrandManager = async (competition: AdminSzfbCompetition) => {
+    if (!canManageBranding) return;
     if (!activeClubSlug) {
       setActionMessage("Nepodarilo sa určiť aktívny klub.");
       return;
@@ -958,6 +963,7 @@ export default function SportsDataPage() {
   };
 
   const handleTeamBrandSave = async () => {
+    if (!canManageBranding) return;
     if (
       !teamBrandForm ||
       !activeClubSlug ||
@@ -1033,6 +1039,7 @@ export default function SportsDataPage() {
     }));
 
   const openStandingZoneManager = async (competition: AdminSzfbCompetition) => {
+    if (!canManageStandingZones) return;
     if (!activeClubSlug) {
       setActionMessage("Nepodarilo sa určiť aktívny klub.");
       return;
@@ -1088,6 +1095,7 @@ export default function SportsDataPage() {
   };
 
   const handleStandingZonesSave = async () => {
+    if (!canManageStandingZones) return;
     if (
       !standingZoneManagerCompetitionId ||
       !activeClubSlug ||
@@ -1145,6 +1153,7 @@ export default function SportsDataPage() {
   };
 
   const openPlayerModal = (player: AdminSzfbPlayerStat) => {
+    if (!canManagePlayers) return;
     setPlayerForm({
       playerId: player.id,
       clubPlayerId: player.club_player_id,
@@ -1173,6 +1182,7 @@ export default function SportsDataPage() {
   };
 
   const openSettingsCreateModal = () => {
+    if (!canConfigureCompetitions) return;
     setSettingsForm({
       ...emptySettingsForm,
       competitionSeason: seasonFilter,
@@ -1183,6 +1193,7 @@ export default function SportsDataPage() {
     competition: AdminSzfbCompetition,
     team: AdminSzfbTeamWatch
   ) => {
+    if (!canConfigureCompetitions) return;
     setSettingsForm({
       mode: "edit",
       watchId: team.id,
@@ -1203,6 +1214,7 @@ export default function SportsDataPage() {
   };
 
   const handlePlayerSave = async () => {
+    if (!canManagePlayers) return;
     if (!playerForm || isSavingModal) return;
 
     if (!activeClubSlug) {
@@ -1272,6 +1284,7 @@ export default function SportsDataPage() {
   };
 
   const handleSettingsSave = async () => {
+    if (!canConfigureCompetitions) return;
     if (!settingsForm) return;
 
     if (!activeClubSlug) {
@@ -1512,13 +1525,15 @@ export default function SportsDataPage() {
                   <td>{player.pim}</td>
                   <td>{player.photo_url ? "Áno" : "Nie"}</td>
                   <td>
-                    <button
-                      type="button"
-                      className={styles.smallLinkButton}
-                      onClick={() => openPlayerModal(player)}
-                    >
-                      Upraviť
-                    </button>
+                    {canManagePlayers && (
+                      <button
+                        type="button"
+                        className={styles.smallLinkButton}
+                        onClick={() => openPlayerModal(player)}
+                      >
+                        Upraviť
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -1678,13 +1693,15 @@ export default function SportsDataPage() {
             Obnoviť
           </button>
 
-          <button
-            type="button"
-            className={styles.primaryButton}
-            onClick={openSettingsCreateModal}
-          >
-            Nové sledovanie
-          </button>
+          {canConfigureCompetitions && (
+            <button
+              type="button"
+              className={styles.primaryButton}
+              onClick={openSettingsCreateModal}
+            >
+              Nové sledovanie
+            </button>
+          )}
         </div>
       </header>
 
@@ -1781,124 +1798,130 @@ export default function SportsDataPage() {
                       <span>Hráči: {team.player_stats_count}</span>
                     </div>
 
-                    <div className={styles.teamMiniActions}>
-                      <button
-                        type="button"
-                        className={styles.smallLinkButton}
-                        onClick={() => openSettingsEditModal(competition, team)}
-                      >
-                        Upraviť SZFB
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.smallLinkButton}
-                        onClick={() => void handleDeleteWatch(team)}
-                        disabled={deletingWatchId === team.id}
-                      >
-                        {deletingWatchId === team.id
-                          ? "Odstraňujem..."
-                          : "Odstrániť sledovanie"}
-                      </button>
-                    </div>
+                    {(canConfigureCompetitions || canDeleteWatches) && <div className={styles.teamMiniActions}>
+                      {canConfigureCompetitions && (
+                        <button
+                          type="button"
+                          className={styles.smallLinkButton}
+                          onClick={() => openSettingsEditModal(competition, team)}
+                        >
+                          Upraviť SZFB
+                        </button>
+                      )}
+                      {canDeleteWatches && (
+                        <button
+                          type="button"
+                          className={styles.smallLinkButton}
+                          onClick={() => void handleDeleteWatch(team)}
+                          disabled={deletingWatchId === team.id}
+                        >
+                          {deletingWatchId === team.id
+                            ? "Odstraňujem..."
+                            : "Odstrániť sledovanie"}
+                        </button>
+                      )}
+                    </div>}
 
-                    <div className={styles.watchAutoSync}>
-                      <div className={styles.watchAutoSyncHeader}>
-                        <strong>Automatická synchronizácia</strong>
-                        <span className={`${styles.statusBadge} ${
-                          !team.is_active
-                            ? styles.status_idle
-                            : autoSyncConfig?.last_status === "error"
-                            ? styles.status_error
-                            : autoSyncConfig?.last_status === "success"
-                              ? styles.status_success
-                              : styles.status_idle
-                        }`}>
-                          {!team.is_active
-                            ? "Neaktívny watch"
-                            : autoSyncConfig
-                            ? getAutoSyncStatusLabel(autoSyncConfig.last_status)
-                            : "Načítavam"}
-                        </span>
-                      </div>
-                      {!team.is_active ? (
-                        <p className={styles.inactiveHint}>
-                          Neaktívny tím sa automaticky nesynchronizuje.
-                        </p>
-                      ) : null}
-                      {autoSyncForm ? (
-                        <div className={styles.watchAutoSyncForm}>
-                          <label className={styles.checkboxRow}>
-                            <input
-                              type="checkbox"
-                              checked={autoSyncForm.isEnabled}
+                    {canManageAutoSync && (
+                      <div className={styles.watchAutoSync}>
+                        <div className={styles.watchAutoSyncHeader}>
+                          <strong>Automatická synchronizácia</strong>
+                          <span className={`${styles.statusBadge} ${
+                            !team.is_active
+                              ? styles.status_idle
+                              : autoSyncConfig?.last_status === "error"
+                              ? styles.status_error
+                              : autoSyncConfig?.last_status === "success"
+                                ? styles.status_success
+                                : styles.status_idle
+                          }`}>
+                            {!team.is_active
+                              ? "Neaktívny watch"
+                              : autoSyncConfig
+                              ? getAutoSyncStatusLabel(autoSyncConfig.last_status)
+                              : "Načítavam"}
+                          </span>
+                        </div>
+                        {!team.is_active ? (
+                          <p className={styles.inactiveHint}>
+                            Neaktívny tím sa automaticky nesynchronizuje.
+                          </p>
+                        ) : null}
+                        {autoSyncForm ? (
+                          <div className={styles.watchAutoSyncForm}>
+                            <label className={styles.checkboxRow}>
+                              <input
+                                type="checkbox"
+                                checked={autoSyncForm.isEnabled}
+                                onChange={(event) =>
+                                  setAutoSyncFormsByWatch((current) => ({
+                                    ...current,
+                                    [team.id]: {
+                                      ...current[team.id],
+                                      isEnabled: event.target.checked,
+                                    },
+                                  }))
+                                }
+                                disabled={!team.is_active || isAutoSyncBusy}
+                              />
+                              Zapnutá
+                            </label>
+                            <select
+                              className={styles.select}
+                              value={autoSyncForm.weekday}
                               onChange={(event) =>
                                 setAutoSyncFormsByWatch((current) => ({
                                   ...current,
                                   [team.id]: {
                                     ...current[team.id],
-                                    isEnabled: event.target.checked,
+                                    weekday: event.target.value,
                                   },
                                 }))
                               }
                               disabled={!team.is_active || isAutoSyncBusy}
+                              aria-label={`Deň synchronizácie ${team.label}`}
+                            >
+                              {WEEKDAY_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="time"
+                              value={autoSyncForm.runTime}
+                              onChange={(event) =>
+                                setAutoSyncFormsByWatch((current) => ({
+                                  ...current,
+                                  [team.id]: {
+                                    ...current[team.id],
+                                    runTime: event.target.value,
+                                  },
+                                }))
+                              }
+                              disabled={!team.is_active || isAutoSyncBusy}
+                              aria-label={`Čas synchronizácie ${team.label}`}
                             />
-                            Zapnutá
-                          </label>
-                          <select
-                            className={styles.select}
-                            value={autoSyncForm.weekday}
-                            onChange={(event) =>
-                              setAutoSyncFormsByWatch((current) => ({
-                                ...current,
-                                [team.id]: {
-                                  ...current[team.id],
-                                  weekday: event.target.value,
-                                },
-                              }))
-                            }
-                            disabled={!team.is_active || isAutoSyncBusy}
-                            aria-label={`Deň synchronizácie ${team.label}`}
-                          >
-                            {WEEKDAY_OPTIONS.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="time"
-                            value={autoSyncForm.runTime}
-                            onChange={(event) =>
-                              setAutoSyncFormsByWatch((current) => ({
-                                ...current,
-                                [team.id]: {
-                                  ...current[team.id],
-                                  runTime: event.target.value,
-                                },
-                              }))
-                            }
-                            disabled={!team.is_active || isAutoSyncBusy}
-                            aria-label={`Čas synchronizácie ${team.label}`}
-                          />
-                          <button
-                            type="button"
-                            className={styles.smallLinkButton}
-                            onClick={() => void handleAutoSyncSave(team.id)}
-                            disabled={!team.is_active || isAutoSyncBusy}
-                          >
-                            {isAutoSyncBusy ? "Ukladám..." : "Uložiť"}
-                          </button>
+                            <button
+                              type="button"
+                              className={styles.smallLinkButton}
+                              onClick={() => void handleAutoSyncSave(team.id)}
+                              disabled={!team.is_active || isAutoSyncBusy}
+                            >
+                              {isAutoSyncBusy ? "Ukladám..." : "Uložiť"}
+                            </button>
+                          </div>
+                        ) : null}
+                        <div className={styles.watchAutoSyncMeta}>
+                          <span>Posledný: {formatDateTime(autoSyncConfig?.last_run_at || null)}</span>
+                          <span>Najbližší: {formatDateTime(
+                            autoSyncConfig?.next_run_at_preview ||
+                              autoSyncConfig?.next_run_at || null
+                          )}</span>
+                          <span>{autoSyncConfig?.last_message || "Bez správy"}</span>
                         </div>
-                      ) : null}
-                      <div className={styles.watchAutoSyncMeta}>
-                        <span>Posledný: {formatDateTime(autoSyncConfig?.last_run_at || null)}</span>
-                        <span>Najbližší: {formatDateTime(
-                          autoSyncConfig?.next_run_at_preview ||
-                            autoSyncConfig?.next_run_at || null
-                        )}</span>
-                        <span>{autoSyncConfig?.last_message || "Bez správy"}</span>
                       </div>
-                    </div>
+                    )}
                   </div>
                   );
                 })}
@@ -1909,14 +1932,16 @@ export default function SportsDataPage() {
               ) : null}
 
               <div className={styles.cardActions}>
-                <button
-                  type="button"
-                  className={styles.primaryButton}
-                  onClick={() => handleSync(competition.id)}
-                  disabled={isButtonDisabled}
-                >
-                  {isRunning ? "Prebieha..." : "Synchronizovať"}
-                </button>
+                {canSyncManually && (
+                  <button
+                    type="button"
+                    className={styles.primaryButton}
+                    onClick={() => handleSync(competition.id)}
+                    disabled={isButtonDisabled || (!isPlatformAdmin && !competition.watched_teams.some((watch) => watch.is_active))}
+                  >
+                    {isRunning ? "Prebieha..." : "Synchronizovať"}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -1955,20 +1980,24 @@ export default function SportsDataPage() {
                     <h3>Liga / tabuľka</h3>
                     <div className={styles.panelHeaderActions}>
                       <span>{competition.standings_count} riadkov</span>
-                      <button
-                        type="button"
-                        className={styles.smallLinkButton}
-                        onClick={() => void openStandingZoneManager(competition)}
-                      >
-                        Zóny tabuľky
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.smallLinkButton}
-                        onClick={() => void openTeamBrandManager(competition)}
-                      >
-                        Správa tímov
-                      </button>
+                      {canManageStandingZones && (
+                        <button
+                          type="button"
+                          className={styles.smallLinkButton}
+                          onClick={() => void openStandingZoneManager(competition)}
+                        >
+                          Zóny tabuľky
+                        </button>
+                      )}
+                      {canManageBranding && (
+                        <button
+                          type="button"
+                          className={styles.smallLinkButton}
+                          onClick={() => void openTeamBrandManager(competition)}
+                        >
+                          Správa tímov
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -2041,7 +2070,7 @@ export default function SportsDataPage() {
         })}
       </div>
 
-      {playerForm ? (
+      {canManagePlayers && playerForm ? (
         <div className={styles.modalBackdrop}>
           <form
             className={styles.modal}
@@ -2221,7 +2250,7 @@ export default function SportsDataPage() {
         </div>
       ) : null}
 
-      {standingZoneManagerCompetitionId !== null ? (
+      {canManageStandingZones && standingZoneManagerCompetitionId !== null ? (
         <div className={styles.modalBackdrop}>
           <div className={`${styles.modal} ${styles.zoneModal}`}>
             <div className={styles.modalHeader}>
@@ -2390,7 +2419,7 @@ export default function SportsDataPage() {
         </div>
       ) : null}
 
-      {teamBrandManagerCompetitionId !== null ? (
+      {canManageBranding && teamBrandManagerCompetitionId !== null ? (
         <div className={styles.modalBackdrop}>
           <div className={`${styles.modal} ${styles.teamBrandModal}`}>
             <div className={styles.modalHeader}>
@@ -2822,7 +2851,7 @@ export default function SportsDataPage() {
         </div>
       ) : null}
 
-      {settingsForm ? (
+      {canConfigureCompetitions && settingsForm ? (
         <div className={styles.modalBackdrop}>
           <div className={styles.modal}>
             <div className={styles.modalHeader}>

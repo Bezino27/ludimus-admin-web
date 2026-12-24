@@ -2,16 +2,13 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { deletePost, getPosts } from "../../api/posts";
 import { getPublicPageUrl } from "../../api/config";
-import { useAuth } from "../../context/useAuth";
+import { useClub } from "../../context/ClubContext";
+import AdminPage from "../../components/layout/AdminPage";
+import sectionStyles from "../../components/layout/AdminSection.module.css";
+import shared from "../players/PlayersPage.module.css";
 import { useConfirm } from "../../components/confirmation/useConfirm";
 import type { AdminPost } from "../../types/post";
 import styles from "./PostsListPage.module.css";
-
-type UserMembership = {
-  club_id: number;
-  club_name: string;
-  club_slug: string;
-};
 
 const POSTS_PER_PAGE = 10;
 
@@ -59,8 +56,7 @@ function formatDate(dateString: string) {
 
 export default function PostsListPage() {
   const confirmAction = useConfirm();
-  const { user } = useAuth();
-  const selectedClub = (user?.memberships?.[0] as UserMembership | undefined) ?? null;
+  const { activeClub: selectedClub } = useClub();
 
   const [posts, setPosts] = useState<AdminPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,7 +74,7 @@ export default function PostsListPage() {
         setLoading(true);
         setError("");
 
-        const data = await getPosts({ clubSlug: selectedClub?.club_slug });
+        const data = await getPosts({ clubSlug: selectedClub?.slug ?? "" });
 
         const sorted = [...data.results].sort(
         (a, b) =>
@@ -95,7 +91,7 @@ export default function PostsListPage() {
     };
 
     loadPosts();
-  }, [selectedClub?.club_slug]);
+  }, [selectedClub?.slug]);
 
   useEffect(() => {
     setPage(1);
@@ -165,7 +161,7 @@ export default function PostsListPage() {
 
     try {
       setDeletingId(postId);
-      await deletePost(postId);
+      await deletePost(postId, selectedClub?.slug ?? "");
 
       setPosts((prev) => prev.filter((post) => post.id !== postId));
 
@@ -184,72 +180,62 @@ export default function PostsListPage() {
   };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.topBar}>
-        <div className={styles.headingWrap}>
-          <h1 className={styles.title}>Články</h1>
-          <p className={styles.subtitle}>Správa klubových článkov</p>
+    <AdminPage title="Články" clubName={selectedClub?.name}
+      actions={<Link to="/posts/create" className={shared.primaryButton}>Nový článok</Link>}>
+      <div className={sectionStyles.listStats}>
+        <div className={shared.statCard}>
+          <span>Všetky články</span>
+          <strong>{stats.total}</strong>
         </div>
 
-        <Link to="/posts/create" className={styles.primaryButton}>
-          Nový článok
-        </Link>
-      </div>
-
-      <div className={styles.statsGrid}>
-        <div className={styles.statCard}>
-          <p className={styles.statLabel}>Všetky články</p>
-          <p className={styles.statValue}>{stats.total}</p>
+        <div className={shared.statCard}>
+          <span>Publikované</span>
+          <strong>{stats.published}</strong>
         </div>
 
-        <div className={styles.statCard}>
-          <p className={styles.statLabel}>Publikované</p>
-          <p className={styles.statValue}>{stats.published}</p>
+        <div className={shared.statCard}>
+          <span>Rozpracované</span>
+          <strong>{stats.drafts}</strong>
         </div>
 
-        <div className={styles.statCard}>
-          <p className={styles.statLabel}>Drafty</p>
-          <p className={styles.statValue}>{stats.drafts}</p>
-        </div>
-
-        <div className={styles.statCard}>
-          <p className={styles.statLabel}>Featured</p>
-          <p className={styles.statValue}>{stats.featured}</p>
+        <div className={shared.statCard}>
+          <span>Zvýraznené</span>
+          <strong>{stats.featured}</strong>
         </div>
       </div>
 
-      <div className={styles.filtersCard}>
+      <div className={shared.filtersCard}>
         <div className={styles.filtersGrid}>
-          <div className={styles.fieldGroup}>
-            <label className={styles.label}>Vyhľadávanie</label>
+          <div className={`${shared.field} ${sectionStyles.compactField}`}>
+            <label htmlFor="posts-search">Vyhľadávanie</label>
             <input
-              className={styles.input}
-              type="text"
+              id="posts-search"
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Hľadať podľa názvu, slugu alebo popisu"
             />
           </div>
 
-          <div className={styles.fieldGroup}>
-            <label className={styles.label}>Status</label>
+          <div className={`${shared.field} ${sectionStyles.compactField}`}>
+            <label htmlFor="posts-status">Stav</label>
             <select
-              className={styles.input}
+              id="posts-status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
-              <option value="all">Všetky statusy</option>
-              <option value="draft">Draft</option>
-              <option value="published">Published</option>
-              <option value="scheduled">Scheduled</option>
-              <option value="archived">Archived</option>
+              <option value="all">Všetky stavy</option>
+              <option value="draft">Rozpracované</option>
+              <option value="published">Publikované</option>
+              <option value="scheduled">Naplánované</option>
+              <option value="archived">Archivované</option>
             </select>
           </div>
 
-          <div className={styles.fieldGroup}>
-            <label className={styles.label}>Kategória</label>
+          <div className={`${shared.field} ${sectionStyles.compactField}`}>
+            <label htmlFor="posts-category">Kategória</label>
             <select
-              className={styles.input}
+              id="posts-category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
             >
@@ -393,6 +379,6 @@ export default function PostsListPage() {
           </div>
         </>
       )}
-    </div>
+    </AdminPage>
   );
 }
