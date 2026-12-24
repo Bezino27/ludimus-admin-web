@@ -1,470 +1,141 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { getPosts } from "../api/posts";
-import { useAuth } from "../context/useAuth";
-import type { AdminPost } from "../types/post";
+import { getClubDashboard, type ClubDashboard } from "../api/dashboard";
+import AdminPage from "../components/layout/AdminPage";
+import { useClub } from "../context/ClubContext";
+import { BreakdownChart, TrendLine } from "./analytics/AnalyticsCharts";
+import { count, formatDateTime, formatPeriod } from "./analytics/analyticsDisplay";
+import shared from "./players/PlayersPage.module.css";
 import styles from "./DashboardPage.module.css";
 
-type UserMembership = {
-  id: number;
-  club_id: number;
-  club_name: string;
-  club_slug: string;
-  role: string;
+const postLabels: Record<string, string> = {
+  published: "Publikované", draft: "Rozpracované", scheduled: "Naplánované", archived: "Archivované",
 };
+const trafficMetrics = { page_views: "Zobrazenia stránok", visits: "Návštevy" };
 
-type ChartPoint = {
-  label: string;
-  value: number;
-};
-
-function getRoleLabel(role: string) {
-  switch (role) {
-    case "club_admin":
-      return "Admin klubu";
-    case "editor":
-      return "Editor";
-    case "coach":
-      return "Tréner";
-    case "owner":
-      return "Owner";
-    default:
-      return role;
-  }
+function DashboardCard({ title, to, action, children, className }: {
+  title: string; to: string; action: string; children: ReactNode; className: string;
+}) {
+  return <section className={`${shared.card} ${styles.card} ${className}`}>
+    <header className={styles.cardHeader}><h2>{title}</h2><Link to={to} className={shared.smallButton}>{action}</Link></header>
+    {children}
+  </section>;
 }
 
-function formatDate(dateString: string) {
-  if (!dateString) return "—";
-
-  const date = new Date(dateString);
-
-  if (Number.isNaN(date.getTime())) return "—";
-
-  return new Intl.DateTimeFormat("sk-SK", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(date);
+function TrafficCard({ report, traffic }: { report: ClubDashboard; traffic: NonNullable<ClubDashboard["traffic"]> }) {
+  const [metric, setMetric] = useState<keyof typeof trafficMetrics>("page_views");
+  return <DashboardCard title="Návštevnosť webu" to="/analytics" action="Otvoriť analytiku" className={styles.trafficCard}>
+    <div className={styles.chartHeader}>
+      <p className={styles.meta}>{formatPeriod(report)} · posledných 7 dní</p>
+      <div className={styles.chartOptions} aria-label="Metrika návštevnosti">
+        {(Object.keys(trafficMetrics) as (keyof typeof trafficMetrics)[]).map((key) => <button key={key} type="button"
+          className={shared.smallButton} aria-pressed={metric === key} onClick={() => setMetric(key)}>{trafficMetrics[key]}</button>)}
+      </div>
+    </div>
+    <TrendLine key={metric} label="Denná návštevnosť" points={(traffic.series ?? []).map((point) => ({ day: point.day, value: point[metric] }))} />
+  </DashboardCard>;
 }
 
-function isSameMonth(dateString: string, baseDate: Date) {
-  const date = new Date(dateString);
-  return (
-    !Number.isNaN(date.getTime()) &&
-    date.getFullYear() === baseDate.getFullYear() &&
-    date.getMonth() === baseDate.getMonth()
-  );
+function SummaryMetric({ title, value, className, children }: {
+  title: string; value: number; className?: string; children: ReactNode;
+}) {
+  return <div className={className}>
+    <dl><dt>{title}</dt><dd>{count(value)}</dd></dl>
+    {children}
+  </div>;
 }
 
-function buildMonthlyContentChart(posts: AdminPost[]): ChartPoint[] {
-  const now = new Date();
-  const data: ChartPoint[] = [];
-
-  for (let i = 5; i >= 0; i -= 1) {
-    const current = new Date(now.getFullYear(), now.getMonth() - i, 1);
-
-    const value = posts.filter((post) => {
-      const created = new Date(post.created_at);
-      return (
-        !Number.isNaN(created.getTime()) &&
-        created.getFullYear() === current.getFullYear() &&
-        created.getMonth() === current.getMonth()
-      );
-    }).length;
-
-    data.push({
-      label: current.toLocaleDateString("sk-SK", { month: "short" }),
-      value,
-    });
-  }
-
-  return data;
-}
-
-function getPostStatusLabel(status: string) {
-  switch (status) {
-    case "published":
-      return "Publikované";
-    case "scheduled":
-      return "Naplánované";
-    case "archived":
-      return "Archivované";
-    default:
-      return "Draft";
-  }
+function Summary({ report }: { report: ClubDashboard }) {
+  const { traffic, recruitment } = report;
+  if (!traffic && !recruitment) return null;
+  return <section className={styles.summary} aria-label="Hlavné metriky klubu">
+    {traffic && <>
+      <SummaryMetric title="Zobrazenia stránok" value={traffic.page_views} className={styles.summaryAccent}><span>Posledných 7 dní</span></SummaryMetric>
+      <SummaryMetric title="Návštevy" value={traffic.visits}><span>Posledných 7 dní</span></SummaryMetric>
+      <SummaryMetric title="Unikátne prehliadače" value={traffic.unique_browsers}><span>Posledných 7 dní</span></SummaryMetric>
+    </>}
+    {recruitment && <SummaryMetric title="Nevybavené prihlášky" value={recruitment.pending} className={recruitment.pending > 0 ? styles.attention : undefined}>
+      <Link to="/recruitment">Otvoriť nábor</Link>
+    </SummaryMetric>}
+  </section>;
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth();
-  const memberships = (user?.memberships ?? []) as UserMembership[];
-  const activeClub = memberships[0] ?? null;
-
-  const [posts, setPosts] = useState<AdminPost[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { activeClub, clubs } = useClub();
+  const club = activeClub?.slug;
+  const [revision, retry] = useState(0);
+  const [result, setResult] = useState<{ club: string; revision: number; data?: ClubDashboard }>();
+  const current = result?.club === club && result?.revision === revision ? result : undefined;
+  const report = current?.data;
 
   useEffect(() => {
-    const loadPosts = async () => {
-      if (!activeClub?.club_slug) {
-        setPosts([]);
-        setLoading(false);
-        return;
-      }
-
-      try {
-        setLoading(true);
-        setError("");
-
-        const response = await getPosts({ clubSlug: activeClub.club_slug });
-        const sorted = [...response.results].sort(
-          (a, b) =>
-            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
-
-        setPosts(sorted);
-      } catch (err) {
-        console.error("Dashboard posts load failed:", err);
-        setError("Nepodarilo sa načítať dashboard dáta.");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadPosts();
-  }, [activeClub?.club_slug]);
-
-  const dashboardData = useMemo(() => {
-    const now = new Date();
-    const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
-
-    const publishedPosts = posts.filter((post) => post.status === "published");
-    const draftPosts = posts.filter((post) => post.status === "draft");
-    const scheduledPosts = posts.filter((post) => post.status === "scheduled");
-    const featuredPosts = posts.filter((post) => post.is_featured);
-
-    const thisMonthPosts = posts.filter((post) => isSameMonth(post.created_at, now));
-
-    const previousMonthPosts = posts.filter((post) =>
-      isSameMonth(post.created_at, lastMonth)
+    if (!club) return;
+    const controller = new AbortController();
+    void getClubDashboard(club, controller.signal).then(
+      (data) => { if (!controller.signal.aborted) setResult({ club, revision, data }); },
+      () => { if (!controller.signal.aborted) setResult({ club, revision }); },
     );
+    return () => controller.abort();
+  }, [club, revision]);
 
-    const monthlyChange =
-      previousMonthPosts.length === 0
-        ? thisMonthPosts.length > 0
-          ? 100
-          : 0
-        : Math.round(
-            ((thisMonthPosts.length - previousMonthPosts.length) /
-              previousMonthPosts.length) *
-              100
-          );
-
-    const recentPosts = [...posts].slice(0, 5);
-
-    const topPosts = [...posts]
-      .sort((a, b) => {
-        const scoreA =
-          (a.is_featured ? 100 : 0) +
-          (a.status === "published" ? 50 : 0) +
-          new Date(a.updated_at).getTime() / 1000000000;
-        const scoreB =
-          (b.is_featured ? 100 : 0) +
-          (b.status === "published" ? 50 : 0) +
-          new Date(b.updated_at).getTime() / 1000000000;
-
-        return scoreB - scoreA;
-      })
-      .slice(0, 5);
-
-    const chart = buildMonthlyContentChart(posts);
-
-    return {
-      totalPosts: posts.length,
-      publishedPosts: publishedPosts.length,
-      draftPosts: draftPosts.length,
-      scheduledPosts: scheduledPosts.length,
-      featuredPosts: featuredPosts.length,
-      thisMonthPosts: thisMonthPosts.length,
-      monthlyChange,
-      recentPosts,
-      topPosts,
-      chart,
-    };
-  }, [posts]);
-
-  const chartMax = Math.max(...dashboardData.chart.map((item) => item.value), 1);
-
-  return (
-    <div className={styles.page}>
-      <section className={styles.hero}>
-        <div className={styles.heroMain}>
-          <div className={styles.heroTop}>
-            <div>
-              <span className={styles.eyebrow}>Ludimus Web Admin</span>
-              <h1 className={styles.heroTitle}>Dashboard</h1>
-              <p className={styles.heroSubtitle}>
-                {activeClub
-                  ? "Spravuješ obsah klubového webu. Dashboard je pripravený na články, analytiku a ďalšie webové moduly."
-                  : "Zatiaľ nemáš priradený aktívny klub."}
-              </p>
-            </div>
-
-            {activeClub && (
-              <div className={styles.heroBadge}>
-                {getRoleLabel(activeClub.role)}
-              </div>
-            )}
+  return <AdminPage title="Dashboard" clubName={activeClub?.name}>
+    {!club && <div className={shared.stateBox}>{clubs.length ? "Vyber klub v bočnom menu." : "Zatiaľ nemáš dostupný klub."}</div>}
+    {club && !current && <div className={shared.stateBox} role="status">Načítavam prehľad klubu…</div>}
+    {current && !report && <div className={shared.errorBox} role="alert">Prehľad sa nepodarilo načítať.{" "}
+      <button className={shared.smallButton} type="button" onClick={() => retry(revision + 1)}>Skúsiť znova</button>
+    </div>}
+    {report && <div className={styles.dashboard}>
+      <Summary report={report} />
+      <div className={styles.grid}>
+        {report.traffic && <TrafficCard key={club} report={report} traffic={report.traffic} />}
+        {report.posts && <DashboardCard title="Články" to="/posts" action="Otvoriť články" className={styles.postsCard}>
+          <div className={styles.postChart}>
+            <BreakdownChart data={{ published: report.posts.published, draft: report.posts.draft, scheduled: report.posts.scheduled }}
+              labels={postLabels} ring unit="článkov" emptyText="V týchto stavoch zatiaľ nie sú žiadne články." />
           </div>
-
-          <div className={styles.heroMeta}>
-            <div className={styles.heroMetaItem}>
-              <span className={styles.heroMetaLabel}>Články tento mesiac</span>
-              <strong className={styles.heroMetaValue}>
-                {dashboardData.thisMonthPosts}
-              </strong>
+          {report.posts.latest && <div className={styles.latest}>
+            <p className={styles.meta}>Najnovší článok</p>
+            <Link to={`/posts/${report.posts.latest.id}/edit`}>{report.posts.latest.title}</Link>
+            <div className={styles.latestMeta}>
+              <span className={shared.badge}>{postLabels[report.posts.latest.status] ?? report.posts.latest.status}</span>
+              <time dateTime={report.posts.latest.created_at}>{formatDateTime(report.posts.latest.created_at, report.time_zone)}</time>
             </div>
-
-            <div className={styles.heroMetaItem}>
-              <span className={styles.heroMetaLabel}>Zmena vs. minulý mesiac</span>
-              <strong
-                className={`${styles.heroMetaValue} ${
-                  dashboardData.monthlyChange > 0
-                    ? styles.positive
-                    : dashboardData.monthlyChange < 0
-                    ? styles.negative
-                    : ""
-                }`}
-              >
-                {dashboardData.monthlyChange > 0 ? "+" : ""}
-                {dashboardData.monthlyChange} %
-              </strong>
+          </div>}
+        </DashboardCard>}
+        {report.polls && <DashboardCard title="Ankety" to="/polls" action="Otvoriť ankety" className={styles.pollsCard}>
+          <dl className={styles.metrics}>
+            <div><dt>Aktívne ankety</dt><dd className={report.polls.open > 0 ? styles.active : undefined}>{count(report.polls.open)}</dd></div>
+            <div><dt>Hlasy v aktívnych anketách</dt><dd>{count(report.polls.votes)}</dd></div>
+          </dl>
+          <div className={styles.pollBody}>
+            <div className={styles.voteChart}>
+              <h3>Hlasy vo všetkých anketách</h3><p className={styles.meta}>Posledných 7 dní</p>
+              <TrendLine label="Denné počty hlasov" points={(report.polls.series ?? []).map((point) => ({ day: point.day, value: point.votes }))} />
+            </div>
+            <div className={styles.pollList}>
+              <h3>Aktívne hlasovania</h3>
+              {report.polls.latest.length ? <ul>{report.polls.latest.map((poll) => <li key={poll.pk}>
+                <Link to={`/polls/${poll.pk}`}>{poll.question}</Link>
+                <span className={shared.badge} title="Počet hlasov">{count(poll.votes)}</span>
+              </li>)}</ul> : <p className={styles.meta}>Momentálne neprebieha žiadne hlasovanie.</p>}
             </div>
           </div>
-
-          <div className={styles.heroActions}>
-            <Link to="/posts" className={styles.primaryButton}>
-              Spravovať články
-            </Link>
-            <Link to="/posts/create" className={styles.secondaryButton}>
-              Nový článok
-            </Link>
-          </div>
-        </div>
-
-        <div className={styles.heroSide}>
-          <div className={styles.analyticsCard}>
-            <div className={styles.analyticsHeader}>
-              <div>
-                <p className={styles.analyticsEyebrow}>Analytika</p>
-                <h3 className={styles.analyticsTitle}>Návštevnosť a engagement</h3>
-              </div>
-              <span className={styles.analyticsSoon}>Backend zajtra</span>
+        </DashboardCard>}
+        {report.recruitment && <DashboardCard title="Nábor" to="/recruitment" action="Otvoriť prihlášky" className={styles.recruitmentCard}>
+          <dl className={styles.recruitmentMetrics}>
+            <div><dt>Nové prihlášky</dt><dd>{count(report.recruitment.new)}</dd></div>
+            <div className={report.recruitment.pending > 0 ? styles.attention : undefined}>
+              <dt>Nevybavené prihlášky</dt><dd>{count(report.recruitment.pending)}</dd>
             </div>
-
-            <div className={styles.analyticsStats}>
-              <div className={styles.analyticsStat}>
-                <span className={styles.analyticsStatLabel}>Zobrazenia 7 dní</span>
-                <strong className={styles.analyticsStatValue}>—</strong>
-              </div>
-
-              <div className={styles.analyticsStat}>
-                <span className={styles.analyticsStatLabel}>Zobrazenia 30 dní</span>
-                <strong className={styles.analyticsStatValue}>—</strong>
-              </div>
-
-              <div className={styles.analyticsStat}>
-                <span className={styles.analyticsStatLabel}>Lajky / reakcie</span>
-                <strong className={styles.analyticsStatValue}>—</strong>
-              </div>
-
-              <div className={styles.analyticsStat}>
-                <span className={styles.analyticsStatLabel}>Čitatelia</span>
-                <strong className={styles.analyticsStatValue}>—</strong>
-              </div>
-            </div>
-
-            <p className={styles.analyticsNote}>
-              Táto sekcia je už pripravená na napojenie reálnych views, likov,
-              návštevnosti a porovnaní za týždeň / mesiac.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.kpiGrid}>
-        <article className={styles.kpiCard}>
-          <p className={styles.kpiLabel}>Články celkovo</p>
-          <h3 className={styles.kpiValue}>{dashboardData.totalPosts}</h3>
-          <p className={styles.kpiHint}>Všetok obsah klubu v CMS.</p>
-        </article>
-
-        <article className={styles.kpiCard}>
-          <p className={styles.kpiLabel}>Publikované</p>
-          <h3 className={styles.kpiValue}>{dashboardData.publishedPosts}</h3>
-          <p className={styles.kpiHint}>Články zverejnené na webe.</p>
-        </article>
-
-        <article className={styles.kpiCard}>
-          <p className={styles.kpiLabel}>Drafty</p>
-          <h3 className={styles.kpiValue}>{dashboardData.draftPosts}</h3>
-          <p className={styles.kpiHint}>Rozpracovaný obsah čakajúci na úpravu.</p>
-        </article>
-
-        <article className={styles.kpiCard}>
-          <p className={styles.kpiLabel}>Naplánované</p>
-          <h3 className={styles.kpiValue}>{dashboardData.scheduledPosts}</h3>
-          <p className={styles.kpiHint}>Obsah pripravený na publikovanie.</p>
-        </article>
-
-        <article className={styles.kpiCard}>
-          <p className={styles.kpiLabel}>Featured články</p>
-          <h3 className={styles.kpiValue}>{dashboardData.featuredPosts}</h3>
-          <p className={styles.kpiHint}>Zvýraznený obsah klubu.</p>
-        </article>
-
-        <article className={styles.kpiCardAccent}>
-          <p className={styles.kpiLabel}>Nové články tento mesiac</p>
-          <h3 className={styles.kpiValue}>{dashboardData.thisMonthPosts}</h3>
-          <p className={styles.kpiHint}>
-            {dashboardData.monthlyChange > 0 ? "+" : ""}
-            {dashboardData.monthlyChange}% oproti minulému mesiacu
-          </p>
-        </article>
-      </section>
-
-      <section className={styles.contentGrid}>
-        <article className={styles.panelLarge}>
-          <div className={styles.panelHeader}>
-            <div>
-              <p className={styles.panelEyebrow}>Obsahová aktivita</p>
-              <h2 className={styles.panelTitle}>Vývoj publikovania článkov</h2>
-            </div>
-            <span className={styles.panelTag}>posledných 6 mesiacov</span>
-          </div>
-
-          <div className={styles.chart}>
-            {dashboardData.chart.map((item) => (
-              <div key={item.label} className={styles.chartItem}>
-                <div className={styles.chartBarWrap}>
-                  <div
-                    className={styles.chartBar}
-                    style={{
-                      height: `${Math.max((item.value / chartMax) * 180, item.value > 0 ? 24 : 8)}px`,
-                    }}
-                  />
-                </div>
-                <span className={styles.chartValue}>{item.value}</span>
-                <span className={styles.chartLabel}>{item.label}</span>
-              </div>
-            ))}
-          </div>
-        </article>
-
-        <article className={styles.panelSide}>
-          <div className={styles.panelHeader}>
-            <div>
-              <p className={styles.panelEyebrow}>Najnovšie články</p>
-              <h2 className={styles.panelTitle}>Posledná aktivita</h2>
-            </div>
-            <Link to="/posts" className={styles.panelLink}>
-              Zobraziť všetky
-            </Link>
-          </div>
-
-          {loading ? (
-            <div className={styles.placeholder}>Načítavam články…</div>
-          ) : error ? (
-            <div className={styles.errorBox}>{error}</div>
-          ) : dashboardData.recentPosts.length === 0 ? (
-            <div className={styles.placeholder}>Zatiaľ tu nie sú žiadne články.</div>
-          ) : (
-            <div className={styles.postList}>
-              {dashboardData.recentPosts.map((post) => (
-                <Link
-                  key={post.id}
-                  to={`/posts/${post.id}/edit`}
-                  className={styles.postItem}
-                >
-                  <div className={styles.postItemMain}>
-                    <h3 className={styles.postItemTitle}>{post.title}</h3>
-                    <p className={styles.postItemMeta}>
-                      {getPostStatusLabel(post.status)} · {formatDate(post.updated_at)}
-                    </p>
-                  </div>
-                  <span className={styles.postItemArrow}>→</span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </article>
-      </section>
-
-      <section className={styles.bottomGrid}>
-        <article className={styles.panel}>
-          <div className={styles.panelHeader}>
-            <div>
-              <p className={styles.panelEyebrow}>Top obsah</p>
-              <h2 className={styles.panelTitle}>Najsilnejšie články v CMS</h2>
-            </div>
-            <span className={styles.panelTag}>dočasne podľa recencie a featured</span>
-          </div>
-
-          {dashboardData.topPosts.length === 0 ? (
-            <div className={styles.placeholder}>Zatiaľ nie sú k dispozícii žiadne články.</div>
-          ) : (
-            <div className={styles.rankList}>
-              {dashboardData.topPosts.map((post, index) => (
-                <div key={post.id} className={styles.rankItem}>
-                  <div className={styles.rankNumber}>{index + 1}</div>
-                  <div className={styles.rankBody}>
-                    <div className={styles.rankTop}>
-                      <h3 className={styles.rankTitle}>{post.title}</h3>
-                      {post.is_featured && (
-                        <span className={styles.featuredBadge}>Featured</span>
-                      )}
-                    </div>
-                    <p className={styles.rankMeta}>
-                      {getPostStatusLabel(post.status)} · {formatDate(post.created_at)}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </article>
-
-        <article className={styles.panel}>
-          <div className={styles.panelHeader}>
-            <div>
-              <p className={styles.panelEyebrow}>Pripravené na zajtra</p>
-              <h2 className={styles.panelTitle}>Analytics moduly</h2>
-            </div>
-          </div>
-
-          <div className={styles.todoCards}>
-            <div className={styles.todoCard}>
-              <h3 className={styles.todoTitle}>Views tracking</h3>
-              <p className={styles.todoText}>
-                Počet zobrazení článkov za deň, týždeň a mesiac.
-              </p>
-            </div>
-
-            <div className={styles.todoCard}>
-              <h3 className={styles.todoTitle}>Čitatelia a návštevnosť</h3>
-              <p className={styles.todoText}>
-                Unikátni návštevníci, trend návštevnosti a porovnania období.
-              </p>
-            </div>
-
-            <div className={styles.todoCard}>
-              <h3 className={styles.todoTitle}>Likes a engagement</h3>
-              <p className={styles.todoText}>
-                Reakcie, lajky a najvýkonnejší obsah klubu.
-              </p>
-            </div>
-          </div>
-        </article>
-      </section>
-    </div>
-  );
+            {report.traffic && <div><dt>Otvorenia formulára <small>7 dní · merané</small></dt><dd>{count(report.traffic.recruitment_opens)}</dd></div>}
+          </dl>
+          {report.recruitment.latest && <div className={styles.latest}>
+            <Link to={`/recruitment/${report.recruitment.latest.id}`}>Posledná prijatá prihláška</Link>
+            <div className={styles.latestMeta}><time dateTime={report.recruitment.latest.created_at}>{formatDateTime(report.recruitment.latest.created_at, report.time_zone)}</time></div>
+          </div>}
+        </DashboardCard>}
+      </div>
+      {!report.traffic && !report.posts && !report.polls && !report.recruitment && <div className={shared.stateBox}>Pre tento klub nemáš dostupné metriky.</div>}
+    </div>}
+  </AdminPage>;
 }
