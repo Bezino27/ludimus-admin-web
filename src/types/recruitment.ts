@@ -15,7 +15,11 @@ export type RecruitmentApplication = {
   archived_at: string | null;
 };
 
-export type RecruitmentDetail = RecruitmentApplication & { internal_note: string };
+export type RecruitmentDetail = RecruitmentApplication & {
+  internal_note: string;
+  last_contact_on: string | null;
+  retention_approved: boolean;
+};
 export type RecruitmentCounts = { counts: Record<RecruitmentStatus, number>; total: number };
 
 export type RecruitmentFilters = {
@@ -25,11 +29,12 @@ export type RecruitmentFilters = {
   created_from?: string;
   created_to?: string;
   archived: boolean;
+  missing_contact_date?: boolean;
 };
 
 export type RecruitmentChange = {
   id: number;
-  kind: "status_changed" | "note_changed" | "archived" | "restored";
+  kind: "status_changed" | "note_changed" | "archived" | "restored" | "contact_changed" | "retention_changed";
   actor_id: number | null;
   actor_username: string | null;
   old_status: RecruitmentStatus | "";

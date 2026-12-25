@@ -18,8 +18,8 @@ function applicationUrl(club: string, id: number, action = "") {
 }
 
 function filterParams(filters: RecruitmentFilters) {
-  const { search, status, birth_year, created_from, created_to, archived } = filters;
-  return { search, status, birth_year, created_from, created_to, archived };
+  const { search, status, birth_year, created_from, created_to, archived, missing_contact_date } = filters;
+  return { search, status, birth_year, created_from, created_to, archived, missing_contact_date };
 }
 
 export async function listApplications(club: string, filters: RecruitmentFilters, page: number, signal?: AbortSignal) {
@@ -41,7 +41,7 @@ export async function getApplication(club: string, id: number, signal?: AbortSig
   return response.data;
 }
 
-export async function updateApplication(club: string, id: number, patch: Partial<Pick<RecruitmentDetail, "status" | "internal_note">>, signal?: AbortSignal) {
+export async function updateApplication(club: string, id: number, patch: Partial<Pick<RecruitmentDetail, "status" | "internal_note" | "last_contact_on" | "retention_approved">>, signal?: AbortSignal) {
   const response = await api.patch<RecruitmentDetail>(applicationUrl(club, id), patch, { signal });
   return response.data;
 }

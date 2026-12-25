@@ -71,6 +71,7 @@ function ApplicationDetail({ club, id }: { club: string; id: number }) {
   const [pending, setPending] = useState(false);
   const [draftStatus, setDraftStatus] = useState<RecruitmentStatus>();
   const [draftNote, setDraftNote] = useState<string>();
+  const [draftContact, setDraftContact] = useState<string>();
   const [historyVersion, setHistoryVersion] = useState(0);
   const back = { pathname: "/recruitment", search };
   const canManage = hasCapability("recruitment.applications.manage");
@@ -96,6 +97,10 @@ function ApplicationDetail({ club, id }: { club: string; id: number }) {
   const internalNote = draftNote ?? application.internal_note;
   const statusChanged = selectedStatus !== application.status;
   const noteChanged = internalNote.trim() !== application.internal_note;
+  const lastContact = draftContact ?? application.last_contact_on ?? "";
+  const contactChanged = (lastContact || null) !== application.last_contact_on;
+  const workflowChanged = statusChanged || noteChanged || contactChanged;
+  const retentionApproved = application.retention_approved;
 
   async function runAction(operation: (signal: AbortSignal) => Promise<void>, fallback: string) {
     const signal = controllerRef.current?.signal;
@@ -117,6 +122,7 @@ function ApplicationDetail({ club, id }: { club: string; id: number }) {
     if (resetDraft) {
       setDraftStatus(undefined);
       setDraftNote(undefined);
+      setDraftContact(undefined);
     }
     setMessage(success);
     setHistoryVersion((version) => version + 1);
@@ -124,14 +130,31 @@ function ApplicationDetail({ club, id }: { club: string; id: number }) {
 
   function saveWorkflow(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!statusChanged && !noteChanged) return;
+    if (!workflowChanged) return;
     void runAction(async (signal) => {
       const updated = await updateApplication(club, id, {
         ...(statusChanged ? { status: selectedStatus } : {}),
         ...(noteChanged ? { internal_note: internalNote } : {}),
+        ...(contactChanged ? { last_contact_on: lastContact || null } : {}),
       }, signal);
       if (!signal.aborted) acceptUpdate(updated, "Zmeny prihlášky boli uložené.", true);
     }, "Prihlášku sa nepodarilo uložiť.");
+  }
+
+  function toggleRetentionApproval() {
+    void runAction(async (signal) => {
+      if (!retentionApproved) {
+        const confirmed = await confirmAction({
+          title: "Schváliť automatické vymazanie?",
+          message: "Potvrď, že komunikácia je ukončená a údaje prihlášky už klub nepotrebuje. Údržba ju môže vymazať po 12 mesiacoch od poslednej komunikácie.",
+          confirmLabel: "Schváliť",
+          variant: "danger",
+        });
+        if (!confirmed || signal.aborted) return;
+      }
+      const updated = await updateApplication(club, id, { retention_approved: !retentionApproved }, signal);
+      if (!signal.aborted) acceptUpdate(updated, retentionApproved ? "Schválenie bolo zrušené." : "Retenčné vymazanie bolo schválené.");
+    }, "Schválenie retencie sa nepodarilo zmeniť.");
   }
 
   function toggleArchive() {
@@ -192,9 +215,20 @@ function ApplicationDetail({ club, id }: { club: string; id: number }) {
               <span>Interná poznámka</span>
               <textarea rows={4} maxLength={10000} value={internalNote} disabled={pending} onChange={(event) => setDraftNote(event.target.value)} />
             </label>
+            <label className={styles.field}>
+              <span>Posledná komunikácia</span>
+              <input type="date" value={lastContact} disabled={pending} onChange={(event) => setDraftContact(event.target.value)} />
+            </label>
+            <p className={styles.mutedText}>Zadaj overený dátum poslednej komunikácie vrátane Webmailu, telefonátu alebo osobného kontaktu. Pri neznámom dátume nechaj pole prázdne.</p>
+            {retentionApproved && <p className={styles.mutedText}>Schválené na vymazanie po 12 mesiacoch od poslednej komunikácie.</p>}
             <div className={sectionStyles.toolbar}>
-              <button type="submit" className={styles.primaryButton} disabled={pending || (!statusChanged && !noteChanged)}>Uložiť zmeny</button>
+              <button type="submit" className={styles.primaryButton} disabled={pending || !workflowChanged}>Uložiť zmeny</button>
               <button type="button" className={styles.secondaryButton} disabled={pending} onClick={toggleArchive}>{archived ? "Obnoviť z archívu" : "Archivovať"}</button>
+              {archived && application.status === "completed" && application.last_contact_on && (
+                <button type="button" className={styles.secondaryButton} disabled={pending || workflowChanged} onClick={toggleRetentionApproval}>
+                  {retentionApproved ? "Zrušiť schválenie retencie" : "Schváliť retenčné vymazanie"}
+                </button>
+              )}
               <button type="button" className={styles.secondaryButton} disabled={pending} onClick={removeApplication}>Trvalo vymazať</button>
             </div>
           </form>

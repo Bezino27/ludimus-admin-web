@@ -45,11 +45,12 @@ export default function RecruitmentListPage() {
   const recentYears = Array.from({ length: currentYear - firstYear + 1 }, (_, index) => firstYear + index);
   const olderYears = Array.from({ length: firstYear - 2005 }, (_, index) => firstYear - index - 1);
   const archived = params.get("archived") === "true";
+  const missingContact = params.get("missing_contact_date") === "true";
   const status = statuses.find((value) => value === params.get("status"));
   const rawPage = Number(params.get("page"));
   const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const [revision, setRevision] = useState(0);
-  const requestKey = JSON.stringify([club, search, birthYear, archived, status, page]);
+  const requestKey = JSON.stringify([club, search, birthYear, archived, missingContact, status, page]);
   const actionController = useRef<AbortController | null>(null);
   const actionRunning = useRef(false);
   const [pending, setPending] = useState(false);
@@ -71,7 +72,7 @@ export default function RecruitmentListPage() {
   useEffect(() => {
     if (!club) return;
     const controller = new AbortController();
-    const filters = { search, status, archived, birth_year: birthYear ? Number(birthYear) : undefined };
+    const filters = { search, status, archived, missing_contact_date: missingContact, birth_year: birthYear ? Number(birthYear) : undefined };
     void Promise.allSettled([
       listApplications(club, filters, page, controller.signal),
       getApplicationCounts(club, filters, controller.signal),
@@ -91,7 +92,7 @@ export default function RecruitmentListPage() {
       }));
     });
     return () => controller.abort();
-  }, [club, search, birthYear, archived, status, page, requestKey, revision]);
+  }, [club, search, birthYear, archived, missingContact, status, page, requestKey, revision]);
 
   function selectArchive(value: boolean) {
     const next = new URLSearchParams(params);
@@ -114,7 +115,7 @@ export default function RecruitmentListPage() {
     const formData = new FormData(event.currentTarget);
     const next = new URLSearchParams(params);
     next.delete("page");
-    for (const name of ["search", "birth_year", "status"]) {
+    for (const name of ["search", "birth_year", "status", "missing_contact_date"]) {
       const value = String(formData.get(name) ?? "").trim();
       if (value) next.set(name, value);
       else next.delete(name);
@@ -205,7 +206,7 @@ export default function RecruitmentListPage() {
         </div>
       )}
 
-      <form className={styles.filtersCard} key={JSON.stringify([search, birthYear, status, archived])} onSubmit={applyFilters}>
+      <form className={styles.filtersCard} key={JSON.stringify([search, birthYear, status, archived, missingContact])} onSubmit={applyFilters}>
         <div className={styles.filtersGrid}>
           <label className={styles.field}><span>Vyhľadávanie</span><input type="search" name="search" defaultValue={search} placeholder="Meno, e-mail alebo telefón" /></label>
           <label className={styles.field}><span>Stav</span><select name="status" defaultValue={status ?? ""}><option value="">Všetky stavy</option>{statuses.map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}</select></label>
@@ -224,6 +225,10 @@ export default function RecruitmentListPage() {
           </label>
         </div>
         <div className={sectionStyles.actions}>
+          <label className={styles.checkboxRow}>
+            <input type="checkbox" name="missing_contact_date" value="true" defaultChecked={missingContact} />
+            Bez dátumu komunikácie
+          </label>
           <button type="submit" className={styles.primaryButton}>Použiť filtre</button>
           <Link className={styles.secondaryButton} to={archived ? "/recruitment?archived=true" : "/recruitment"}>Vymazať filtre</Link>
         </div>
