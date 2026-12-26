@@ -52,6 +52,7 @@ export type RecruitmentSettings = {
   club_name: string;
   notification_email: string;
   mail_available: boolean;
+  sender_email: string | null;
 };
 
 export type RecruitmentMessageTemplate = {

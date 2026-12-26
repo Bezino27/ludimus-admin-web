@@ -115,3 +115,84 @@ button.actionTrigger {
   color: #92400e;
   font-weight: 650;
 }
+
+/* # TEMPLATES AND SETTINGS */
+table.templateTable {
+  min-width: 610px;
+}
+
+.templateTable td {
+  padding-block: 9px;
+  overflow-wrap: anywhere;
+}
+
+.templateTable td:last-child {
+  width: 1%;
+  min-width: 156px;
+}
+
+.emptyTemplates {
+  padding: clamp(16px, 4vw, 34px);
+  text-align: center;
+}
+
+.emptyTemplates h2,
+.emptyTemplates p {
+  margin-bottom: 0;
+}
+
+.templateForm,
+.settingsGrid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.templateForm {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+.fullRow {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.templateVariables {
+  padding: 12px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f9fafb;
+  color: #374151;
+  font-size: 13px;
+}
+
+.templateVariables h3 {
+  margin: 0 0 10px;
+  font-size: inherit;
+  font-weight: 800;
+}
+
+.formFooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.settingsGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+}
+
+.settingsGrid form p {
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .templateForm {
+    grid-template-columns: 1fr;
+  }
+}
