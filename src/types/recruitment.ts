@@ -76,3 +76,7 @@ export type RecruitmentEmailDelivery = {
   sent_at: string | null;
   actor_username: string | null;
 };
+
+export type RecruitmentSentPreview =
+  | { availability: "available"; sender: string; recipient: string; subject: string; sent_at: string; body_html: string }
+  | { availability: "legacy" | "not_configured" | "unreachable" | "missing" };

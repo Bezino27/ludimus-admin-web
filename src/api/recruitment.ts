@@ -12,6 +12,7 @@ import type {
   RecruitmentMessageTemplate,
   RecruitmentTemplateDraft,
   RecruitmentEmailDelivery,
+  RecruitmentSentPreview,
 } from "../types/recruitment";
 
 const base = `${ADMIN_API_PREFIX}/recruitment`;
@@ -100,6 +101,12 @@ export async function deleteMessageTemplate(club: string, id: number) {
 export async function listRecruitmentEmails(club: string, id: number, page: number, signal?: AbortSignal) {
   return (await api.get<PaginatedMembershipResponse<RecruitmentEmailDelivery> & { mail_available: boolean }>(
     applicationUrl(club, id, "emails/"), { params: { page }, signal },
+  )).data;
+}
+
+export async function getRecruitmentSentPreview(club: string, id: number, deliveryId: number, signal?: AbortSignal) {
+  return (await api.get<RecruitmentSentPreview>(
+    applicationUrl(club, id, `emails/${deliveryId}/`), { signal },
   )).data;
 }
 

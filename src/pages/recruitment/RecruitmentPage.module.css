@@ -198,3 +198,65 @@ table.emailHistoryTable {
 .emailHistoryTable td {
   overflow-wrap: anywhere;
 }
+
+/* # SENT MESSAGE PREVIEW */
+.sentRow {
+  cursor: pointer;
+}
+
+.sentRow:hover,
+.sentRow:focus-within {
+  background: #f9fafb;
+}
+
+.sentSubject {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-weight: 750;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.sentDialog {
+  width: min(660px, calc(100% - 28px));
+  max-height: 88dvh;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  color: #111827;
+  background: #fff;
+  box-shadow: 0 24px 64px rgb(15 23 42 / 25%);
+  overflow: auto;
+}
+
+.sentDialog::backdrop {
+  background: rgb(15 23 42 / 55%);
+}
+
+.sentHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sentHeader h2 { margin: 0; }
+
+.sentMetadata { margin-bottom: 16px; }
+.sentMetadata dd { font-size: 14px; }
+
+.sentContent {
+  display: block;
+  width: 100%;
+  height: clamp(180px, 45dvh, 500px);
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+}

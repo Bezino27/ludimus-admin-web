@@ -53,4 +53,9 @@ test("recruitment requests use selected club, stable send key and independent SM
   assert.equal(requests[1].config.params.is_new, true);
   await client.listMessageTemplates("club-b");
   assert.equal(requests[2].url, "/api/admin/recruitment/clubs/club-b/templates/");
+  const signal = new AbortController().signal;
+  await client.getRecruitmentSentPreview("club-b", 52, 4, signal);
+  assert.deepEqual(requests[3], {
+    url: "/api/admin/recruitment/applications/52/emails/4/?club=club-b", config: { signal },
+  });
 });

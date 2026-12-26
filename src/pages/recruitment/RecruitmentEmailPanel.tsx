@@ -9,6 +9,7 @@ import type { RecruitmentEmailDelivery, RecruitmentMessageTemplate } from "../..
 import MembershipPagination from "../memberships/MembershipPagination";
 import styles from "../players/PlayersPage.module.css";
 import layout from "./RecruitmentPage.module.css";
+import RecruitmentSentDialog from "./RecruitmentSentDialog";
 import { formatRecruitmentDate, recruitmentError } from "./recruitmentDisplay";
 
 function deliveryLabel(delivery: RecruitmentEmailDelivery) {
@@ -40,6 +41,7 @@ export default function RecruitmentEmailPanel({ club, id, recipient, composing, 
   const [needsManualEdit, setNeedsManualEdit] = useState(false);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  const [selectedDelivery, setSelectedDelivery] = useState<RecruitmentEmailDelivery>();
   const [result, setResult] = useState<RecruitmentEmailDelivery>();
   const [templateError, setTemplateError] = useState(false);
   const [historyError, setHistoryError] = useState("");
@@ -180,9 +182,15 @@ export default function RecruitmentEmailPanel({ club, id, recipient, composing, 
             <table className={`${styles.table} ${layout.emailHistoryTable}`}>
               <thead><tr><th>Čas</th><th>Predmet</th><th>Administrátor</th><th>Stav</th></tr></thead>
               <tbody>{history.results.map((entry) => (
-                <tr key={entry.id}>
+                <tr key={entry.id} className={entry.status === "sent" ? layout.sentRow : undefined}
+                  onClick={entry.status === "sent" ? () => setSelectedDelivery(entry) : undefined}>
                   <td>{formatRecruitmentDate(entry.sent_at ?? entry.created_at)}</td>
-                  <td>{entry.subject}</td><td>{entry.actor_username ?? "—"}</td><td>{deliveryLabel(entry)}</td>
+                  <td>{entry.status === "sent" ? (
+                    <button type="button" className={layout.sentSubject} aria-haspopup="dialog">
+                      {entry.subject}
+                    </button>
+                  ) : entry.subject}</td>
+                  <td>{entry.actor_username ?? "—"}</td><td>{deliveryLabel(entry)}</td>
                 </tr>
               ))}</tbody>
             </table>
@@ -190,6 +198,9 @@ export default function RecruitmentEmailPanel({ club, id, recipient, composing, 
           <MembershipPagination data={history} page={page} onPageChange={setPage} label="Stránkovanie komunikácie" />
         </>
       ) : <p className={styles.mutedText}>Zatiaľ bez správ z administrácie.</p>) : !historyError && <p role="status">Načítavam komunikáciu…</p>}
+      {selectedDelivery && (
+        <RecruitmentSentDialog club={club} applicationId={id} delivery={selectedDelivery} onClose={() => setSelectedDelivery(undefined)} />
+      )}
     </AdminCard>
   );
 }
