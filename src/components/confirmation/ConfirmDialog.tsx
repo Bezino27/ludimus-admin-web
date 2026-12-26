@@ -50,12 +50,20 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="confirm-dialog-title"
+            aria-describedby={pending.details?.length ? "confirm-dialog-details" : undefined}
           >
             <div className={styles.accent} />
             <div className={styles.content}>
               <h2 id="confirm-dialog-title" className={styles.title}>
-                {getQuestion(pending)}
+                {pending.question ?? getQuestion(pending)}
               </h2>
+              {Boolean(pending.details?.length) && (
+                <dl id="confirm-dialog-details" className={styles.details}>
+                  {pending.details?.map(({ label, value }) => (
+                    <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                  ))}
+                </dl>
+              )}
             </div>
             <div className={styles.actions}>
               <button

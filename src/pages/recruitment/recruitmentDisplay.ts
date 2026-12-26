@@ -16,6 +16,7 @@ export const eventLabels: Record<RecruitmentChange["kind"], string> = {
   note_changed: "Zmena internej poznámky",
   archived: "Archivácia",
   restored: "Obnovenie z archívu",
+  email_sent: "E-mail odoslaný",
   contact_changed: "Zmena dátumu poslednej komunikácie",
   workflow_migrated: "Zjednodušenie pracovného stavu",
   retention_changed: "Zmena schválenia retencie",
@@ -32,7 +33,7 @@ export function recruitmentError(error: unknown, fallback: string) {
   if (!isAxiosError(error)) return fallback;
   if (error.response?.status === 404) return "Záznam sa vo vybranom klube nepodarilo nájsť.";
   if (error.response?.status === 400) {
-    for (const field of ["last_contact_on", "retention_approved", "subject", "body", "category", "category_id", "name", "request_id", "non_field_errors"]) {
+    for (const field of ["last_contact_on", "retention_approved", "subject", "body", "body_html", "name", "request_id", "non_field_errors"]) {
       const messages = error.response.data?.[field];
       if (Array.isArray(messages) && typeof messages[0] === "string") return messages[0];
     }

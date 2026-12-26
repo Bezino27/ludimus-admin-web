@@ -38,7 +38,7 @@ export type RecruitmentFilters = {
 
 export type RecruitmentChange = {
   id: number;
-  kind: "status_changed" | "note_changed" | "archived" | "restored" | "contact_changed" | "retention_changed" | "workflow_migrated";
+  kind: "status_changed" | "note_changed" | "archived" | "restored" | "contact_changed" | "retention_changed" | "workflow_migrated" | "email_sent";
   actor_id: number | null;
   actor_username: string | null;
   old_status: RecruitmentHistoricalStatus | "";
@@ -55,17 +55,18 @@ export type RecruitmentSettings = {
   sender_email: string | null;
 };
 
-export type RecruitmentMessageTemplate = {
-  id: number;
+export type RecruitmentTemplateDraft = {
   name: string;
   subject: string;
-  body: string;
-  category: number | null;
+  body_html: string;
   is_active: boolean;
 };
 
-export type RecruitmentMessageCategory = { id: number; name: string; season: string };
-export type RecruitmentGreeting = "" | "day" | "evening";
+export type RecruitmentMessageTemplate = RecruitmentTemplateDraft & {
+  id: number;
+  needs_manual_edit: boolean;
+};
+
 export type RecruitmentEmailDelivery = {
   id: number;
   subject: string;

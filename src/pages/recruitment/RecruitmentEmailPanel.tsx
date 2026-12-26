@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { listMessageCategories, listMessageTemplates, listRecruitmentEmails, previewRecruitmentEmail, sendRecruitmentEmail } from "../../api/recruitment";
+import { listMessageTemplates, listRecruitmentEmails, sendRecruitmentEmail } from "../../api/recruitment";
+import { useConfirm } from "../../components/confirmation/useConfirm";
+import AdminRichTextEditor from "../../components/editor/AdminRichTextEditor";
 import AdminCard from "../../components/layout/AdminCard";
 import sectionStyles from "../../components/layout/AdminSection.module.css";
 import type { PaginatedMembershipResponse } from "../../types/membership";
-import type { RecruitmentEmailDelivery, RecruitmentGreeting, RecruitmentMessageCategory, RecruitmentMessageTemplate } from "../../types/recruitment";
+import type { RecruitmentEmailDelivery, RecruitmentMessageTemplate } from "../../types/recruitment";
 import MembershipPagination from "../memberships/MembershipPagination";
 import styles from "../players/PlayersPage.module.css";
 import layout from "./RecruitmentPage.module.css";
@@ -28,13 +30,14 @@ type EmailPanelProps = {
 };
 
 export default function RecruitmentEmailPanel({ club, id, recipient, composing, onClose, onAccepted }: EmailPanelProps) {
+  const confirm = useConfirm();
+  const mounted = useRef(false);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [history, setHistory] = useState<PaginatedMembershipResponse<RecruitmentEmailDelivery> & { mail_available: boolean }>();
-  const [options, setOptions] = useState<{ templates: RecruitmentMessageTemplate[]; categories: RecruitmentMessageCategory[] }>();
+  const [templates, setTemplates] = useState<RecruitmentMessageTemplate[]>([]);
   const [templateId, setTemplateId] = useState("");
-  const [category, setCategory] = useState("");
-  const [greeting, setGreeting] = useState<RecruitmentGreeting>("");
+  const [needsManualEdit, setNeedsManualEdit] = useState(false);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [result, setResult] = useState<RecruitmentEmailDelivery>();
@@ -44,6 +47,11 @@ export default function RecruitmentEmailPanel({ club, id, recipient, composing, 
   const [busy, setBusy] = useState(false);
   const request = useRef<{ subject: string; body: string; id: string }>(null);
   const running = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,10 +65,10 @@ export default function RecruitmentEmailPanel({ club, id, recipient, composing, 
   useEffect(() => {
     if (!composing) return;
     const controller = new AbortController();
-    void Promise.all([listMessageTemplates(club, controller.signal), listMessageCategories(club, controller.signal)]).then(
-      ([rows, categories]) => {
+    void listMessageTemplates(club, controller.signal).then(
+      (rows) => {
         if (!controller.signal.aborted) {
-          setOptions({ templates: rows.filter((row) => row.is_active), categories });
+          setTemplates(rows.filter((row) => row.is_active));
           setTemplateError(false);
         }
       },
@@ -71,22 +79,15 @@ export default function RecruitmentEmailPanel({ club, id, recipient, composing, 
     return () => controller.abort();
   }, [club, composing]);
 
-  async function loadTemplate() {
-    if (!templateId || running.current) return;
-    running.current = true;
-    setBusy(true);
+  function selectTemplate(id: string) {
+    setTemplateId(id);
+    const template = templates.find((item) => item.id === Number(id));
+    if (!template) return;
+    setSubject(template.subject);
+    setBody(template.body_html);
+    setNeedsManualEdit(template.needs_manual_edit);
+    setResult(undefined);
     setError("");
-    try {
-      const draft = await previewRecruitmentEmail(club, Number(templateId), greeting, Number(category) || undefined);
-      setSubject(draft.subject);
-      setBody(draft.body);
-      setResult(undefined);
-    } catch (failure: unknown) {
-      setError(recruitmentError(failure, "Šablónu sa nepodarilo vložiť."));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
   }
 
   async function send(event: FormEvent) {
@@ -94,29 +95,46 @@ export default function RecruitmentEmailPanel({ club, id, recipient, composing, 
     const cleanSubject = subject.trim();
     const cleanBody = body.trim();
     if (!cleanSubject || !cleanBody || !recipient || running.current) return;
-    if (request.current?.subject !== cleanSubject || request.current?.body !== cleanBody) {
-      request.current = { subject: cleanSubject, body: cleanBody, id: crypto.randomUUID() };
-    }
-    const key = request.current.id;
     running.current = true;
     setBusy(true);
-    setError("");
     try {
+      const confirmed = await confirm({
+        title: "Odoslať e-mail",
+        question: "Naozaj chcete odoslať tento e-mail?",
+        message: "",
+        details: [{ label: "Adresát", value: recipient }, { label: "Predmet", value: cleanSubject }],
+        confirmLabel: "Odoslať e-mail",
+      });
+      if (!confirmed || !mounted.current) return;
+      setError("");
+      if (request.current?.subject !== cleanSubject || request.current?.body !== cleanBody) {
+        request.current = { subject: cleanSubject, body: cleanBody, id: crypto.randomUUID() };
+      }
+      const key = request.current.id;
       const delivery = await sendRecruitmentEmail(club, id, cleanSubject, cleanBody, key);
+      if (!mounted.current) return;
       setPage(1);
       setRevision((value) => value + 1);
       setResult(delivery);
+      setHistory((previous) => previous && {
+        ...previous,
+        results: page === 1
+          ? [delivery, ...previous.results.filter((entry) => entry.id !== delivery.id)].slice(0, 25)
+          : [delivery],
+      });
       if (delivery.status === "sent") {
         setSubject("");
         setBody("");
+        setTemplateId("");
+        setNeedsManualEdit(false);
         onAccepted();
         onClose();
       }
     } catch (failure: unknown) {
-      setError(recruitmentError(failure, "Výsledok sa nepodarilo potvrdiť. Stav môžeš bezpečne overiť opakovaním rovnakej požiadavky."));
+      if (mounted.current) setError(recruitmentError(failure, "Výsledok sa nepodarilo potvrdiť. Stav môžeš bezpečne overiť opakovaním rovnakej požiadavky."));
     } finally {
       running.current = false;
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   }
 
@@ -125,45 +143,23 @@ export default function RecruitmentEmailPanel({ club, id, recipient, composing, 
       <h2 className={sectionStyles.sectionTitle}>E-mailová komunikácia</h2>
       {result && <p role="status" className={result.status === "sent" && result.copy_status !== "failed" ? styles.stateBox : styles.errorBox}>{deliveryLabel(result)}</p>}
       {composing && (
-        <form className={layout.workflowForm} onSubmit={(event) => void send(event)} aria-busy={busy}>
+        <form className={layout.emailComposer} onSubmit={(event) => void send(event)} aria-busy={busy}>
           <label className={styles.field}><span>Adresát</span><input type="email" value={recipient ?? ""} readOnly /></label>
           {!history?.mail_available && <p className={styles.mutedText}>{history ? "Odosielaciu schránku musí nastaviť prevádzkovateľ servera." : "Overuje sa stav odosielacej schránky."}</p>}
-          <div className={styles.filtersGrid}>
-            <div className={styles.field}>
-              <label htmlFor="recruitment-email-template"><span>Šablóna</span></label>
-              <select id="recruitment-email-template" value={templateId} disabled={busy} onChange={(event) => { setTemplateId(event.target.value); setCategory(""); }}>
-                <option value="">Vlastná správa</option>
-                {options?.templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-              </select>
-            </div>
-            <div className={styles.field}>
-              <label htmlFor="recruitment-email-greeting"><span>Pozdrav</span></label>
-              <select id="recruitment-email-greeting" value={greeting} disabled={busy} onChange={(event) => setGreeting(event.target.value as RecruitmentGreeting)}>
-                <option value="">Bez pozdravu</option><option value="day">Dobrý deň</option><option value="evening">Dobrý večer</option>
-              </select>
-            </div>
-            {templateId && (
-              <div className={styles.field}>
-                <label htmlFor="recruitment-email-category"><span>Kategória</span></label>
-                <select id="recruitment-email-category" value={category} disabled={busy} onChange={(event) => setCategory(event.target.value)}>
-                  <option value="">Podľa šablóny</option>
-                  {options?.categories.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.season}</option>)}
-                </select>
-              </div>
-            )}
-          </div>
-          <div>
-            {templateId ? (
-              <button type="button" className={styles.secondaryButton} disabled={busy} onClick={() => void loadTemplate()}>Vložiť šablónu</button>
-            ) : greeting && (
-              <button type="button" className={styles.secondaryButton} disabled={busy} onClick={() => setBody(`${greeting === "day" ? "Dobrý deň" : "Dobrý večer"},\n\n${body}`)}>Vložiť pozdrav</button>
-            )}
+          <div className={styles.field}>
+            <label htmlFor="recruitment-email-template"><span>Šablóna</span></label>
+            <select id="recruitment-email-template" value={templateId} disabled={busy} onChange={(event) => selectTemplate(event.target.value)}>
+              <option value="">Vlastná správa</option>
+              {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
+            </select>
           </div>
           {templateError && <p className={styles.mutedText}>Šablóny sa nepodarilo načítať. Správu môžeš napísať ručne.</p>}
           <label className={styles.field}><span>Predmet</span><input required maxLength={200} value={subject} disabled={busy} onChange={(event) => { setSubject(event.target.value); setResult(undefined); }} /></label>
           <div className={styles.field}>
-            <label htmlFor="recruitment-email-body"><span>Správa</span></label>
-            <textarea id="recruitment-email-body" required rows={9} maxLength={10000} value={body} disabled={busy} onChange={(event) => { setBody(event.target.value); setResult(undefined); }} />
+            <span>Správa</span>
+            {needsManualEdit && <p className={styles.mutedText}>Nahraď pôvodné premenné skutočnými údajmi pred odoslaním.</p>}
+            <AdminRichTextEditor mode="email" label="Správa" minHeight={180} value={body} disabled={busy}
+              onChange={(html) => { setBody(html); setResult(undefined); }} />
           </div>
           {error && <p role="alert" className={styles.errorBox}>{error}</p>}
           <div className={sectionStyles.actions}>
@@ -181,7 +177,7 @@ export default function RecruitmentEmailPanel({ club, id, recipient, composing, 
       {history ? (history.results.length ? (
         <>
           <div className={styles.tableWrap} role="region" aria-label="História e-mailov" tabIndex={0}>
-            <table className={styles.table}>
+            <table className={`${styles.table} ${layout.emailHistoryTable}`}>
               <thead><tr><th>Čas</th><th>Predmet</th><th>Administrátor</th><th>Stav</th></tr></thead>
               <tbody>{history.results.map((entry) => (
                 <tr key={entry.id}>

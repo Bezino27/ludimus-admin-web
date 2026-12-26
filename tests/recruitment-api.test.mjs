@@ -42,18 +42,15 @@ try {
 
 test("recruitment requests use selected club, stable send key and independent SMTP and Sent results", async () => {
   const requestId = "e452e553-123a-4ceb-bc10-9cba84491f00";
-  const result = await client.sendRecruitmentEmail("club-a", 52, "Predmet", "Správa", requestId);
+  const result = await client.sendRecruitmentEmail("club-a", 52, "Predmet", "<p><strong>Správa</strong></p>", requestId);
   assert.deepEqual(result, { status: "sent", copy_status: "failed" });
   assert.deepEqual(requests[0], {
     url: "/api/admin/recruitment/applications/52/emails/?club=club-a",
-    data: { subject: "Predmet", body: "Správa", request_id: requestId },
+    data: { subject: "Predmet", body_html: "<p><strong>Správa</strong></p>", request_id: requestId },
   });
   await client.listApplications("club-b", { archived: false, is_new: true }, 2);
   assert.equal(requests[1].url, "/api/admin/recruitment/applications/?club=club-b");
   assert.equal(requests[1].config.params.is_new, true);
-  await client.previewRecruitmentEmail("club-b", 4, "evening", 7);
-  assert.deepEqual(requests[2], {
-    url: "/api/admin/recruitment/clubs/club-b/message-preview/",
-    data: { template_id: 4, greeting: "evening", category_id: 7 },
-  });
+  await client.listMessageTemplates("club-b");
+  assert.equal(requests[2].url, "/api/admin/recruitment/clubs/club-b/templates/");
 });

@@ -10,8 +10,7 @@ import type {
   RecruitmentFilters,
   RecruitmentSettings,
   RecruitmentMessageTemplate,
-  RecruitmentMessageCategory,
-  RecruitmentGreeting,
+  RecruitmentTemplateDraft,
   RecruitmentEmailDelivery,
 } from "../types/recruitment";
 
@@ -89,11 +88,7 @@ export async function listMessageTemplates(club: string, signal?: AbortSignal) {
   return (await api.get<RecruitmentMessageTemplate[]>(clubMessagesUrl(club, "templates"), { signal })).data;
 }
 
-export async function listMessageCategories(club: string, signal?: AbortSignal) {
-  return (await api.get<RecruitmentMessageCategory[]>(clubMessagesUrl(club, "message-categories"), { signal })).data;
-}
-
-export async function saveMessageTemplate(club: string, draft: Omit<RecruitmentMessageTemplate, "id">, id?: number) {
+export async function saveMessageTemplate(club: string, draft: RecruitmentTemplateDraft, id?: number) {
   const url = clubMessagesUrl(club, id ? `templates/${id}` : "templates");
   return id ? api.patch(url, draft) : api.post(url, draft);
 }
@@ -102,22 +97,14 @@ export async function deleteMessageTemplate(club: string, id: number) {
   await api.delete(clubMessagesUrl(club, `templates/${id}`));
 }
 
-export async function previewRecruitmentEmail(
-  club: string, template_id: number, greeting: RecruitmentGreeting, category_id?: number,
-) {
-  return (await api.post<{ subject: string; body: string }>(clubMessagesUrl(club, "message-preview"), {
-    template_id, greeting: greeting || undefined, category_id,
-  })).data;
-}
-
 export async function listRecruitmentEmails(club: string, id: number, page: number, signal?: AbortSignal) {
   return (await api.get<PaginatedMembershipResponse<RecruitmentEmailDelivery> & { mail_available: boolean }>(
     applicationUrl(club, id, "emails/"), { params: { page }, signal },
   )).data;
 }
 
-export async function sendRecruitmentEmail(club: string, id: number, subject: string, body: string, request_id: string) {
+export async function sendRecruitmentEmail(club: string, id: number, subject: string, body_html: string, request_id: string) {
   return (await api.post<RecruitmentEmailDelivery>(applicationUrl(club, id, "emails/"), {
-    subject, body, request_id,
+    subject, body_html, request_id,
   })).data;
 }

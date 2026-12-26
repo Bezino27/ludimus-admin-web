@@ -243,11 +243,11 @@ function ApplicationDetail({ club, id }: { club: string; id: number }) {
         onClose={() => setComposing(false)}
         onAccepted={() => {
           const signal = controllerRef.current?.signal;
+          setHistoryVersion((version) => version + 1);
           void getApplication(club, id, signal).then(
             (next) => {
               if (signal?.aborted) return;
               setApplication(next);
-              setHistoryVersion((version) => version + 1);
             },
             () => {},
           );

@@ -26,6 +26,9 @@ type AdminRichTextEditorProps = {
   minHeight?: number;
   onUploadImage?: (file: File) => Promise<string>;
   imageAltText?: string;
+  mode?: "article" | "email";
+  disabled?: boolean;
+  label?: string;
 };
 
 type ToolbarButtonProps = {
@@ -107,15 +110,14 @@ function ToolbarButton({
     <button
       type="button"
       title={title}
+      aria-label={title}
       aria-pressed={active}
       className={`${styles.toolbarButton} ${
         active ? styles.toolbarButtonActive : ""
       } ${danger ? styles.toolbarButtonDanger : ""}`}
       disabled={disabled}
-      onMouseDown={(event) => {
-        event.preventDefault();
-        if (!disabled) onClick();
-      }}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
     >
       {children}
     </button>
@@ -255,7 +257,11 @@ export default function AdminRichTextEditor({
   minHeight = 300,
   onUploadImage,
   imageAltText = "",
+  mode = "article",
+  disabled = false,
+  label,
 }: AdminRichTextEditorProps) {
+  const emailMode = mode === "email";
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const colorSelectionRef = useRef<{ from: number; to: number } | null>(null);
@@ -269,10 +275,12 @@ export default function AdminRichTextEditor({
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({
-        heading: {
-          levels: [2, 3],
-        },
+      StarterKit.configure(emailMode ? {
+        link: false, heading: false, blockquote: false, code: false,
+        codeBlock: false, horizontalRule: false, strike: false,
+      } : {
+        link: false,
+        heading: { levels: [2, 3] },
       }),
       Link.configure({
         openOnClick: false,
@@ -284,33 +292,26 @@ export default function AdminRichTextEditor({
           target: "_blank",
         },
       }),
-      AlignedImage.configure({
-        allowBase64: false,
-        HTMLAttributes: {
-          loading: "lazy",
-        },
-      }),
-      Placeholder.configure({
-        placeholder,
-      }),
-      TextAlign.configure({
-        types: ["heading", "paragraph"],
-      }),
-      TextStyle,
-      Color,
+      Placeholder.configure({ placeholder }),
       CharacterCount,
-      Table.configure({
-        resizable: true,
-      }),
-      TableRow,
-      TableHeader,
-      TableCell,
+      ...(emailMode ? [] : [
+        AlignedImage.configure({ allowBase64: false, HTMLAttributes: { loading: "lazy" } }),
+        TextAlign.configure({ types: ["heading", "paragraph"] }),
+        TextStyle,
+        Color,
+        Table.configure({ resizable: true }),
+        TableRow,
+        TableHeader,
+        TableCell,
+      ]),
     ],
     content: value || "",
+    editable: !disabled,
     immediatelyRender: false,
     editorProps: {
       attributes: {
         class: styles.editorContent,
+        ...(label ? { role: "textbox", "aria-label": label, "aria-multiline": "true" } : {}),
       },
       transformPastedHTML: cleanPastedHtml,
       handleDOMEvents: {
@@ -377,7 +378,7 @@ export default function AdminRichTextEditor({
     onUpdate: ({ editor: currentEditor }) => {
       setIsImageSelected(currentEditor.isActive("image"));
       setSelectionVersion((current) => current + 1);
-      onChange(currentEditor.getHTML());
+      onChange(emailMode && currentEditor.isEmpty ? "" : currentEditor.getHTML());
     },
     onSelectionUpdate: ({ editor: currentEditor }) => {
       setIsImageSelected(currentEditor.isActive("image"));
@@ -432,6 +433,10 @@ export default function AdminRichTextEditor({
       editor.commands.setContent(nextValue, { emitUpdate: false });
     }
   }, [editor, value]);
+
+  useEffect(() => {
+    editor?.setEditable(!disabled, false);
+  }, [editor, disabled]);
 
   if (!editor) return null;
 
@@ -570,6 +575,18 @@ export default function AdminRichTextEditor({
       style={rootStyle}
       data-selection-version={selectionVersion}
     >
+      {emailMode && (
+        <div className={`${styles.ribbon} ${styles.emailToolbar}`} role="group" aria-label="Formátovanie e-mailu">
+          <ToolbarButton title="Tučné" active={editor.isActive("bold")} disabled={disabled} onClick={() => editor.chain().focus().toggleBold().run()}>B</ToolbarButton>
+          <ToolbarButton title="Kurzíva" active={editor.isActive("italic")} disabled={disabled} onClick={() => editor.chain().focus().toggleItalic().run()}><i>I</i></ToolbarButton>
+          <ToolbarButton title="Podčiarknutie" active={editor.isActive("underline")} disabled={disabled} onClick={() => editor.chain().focus().toggleUnderline().run()}><u>U</u></ToolbarButton>
+          <ToolbarButton title="Odrážky" active={editor.isActive("bulletList")} disabled={disabled} onClick={() => editor.chain().focus().toggleBulletList().run()}>Odrážky</ToolbarButton>
+          <ToolbarButton title="Číslovanie" active={editor.isActive("orderedList")} disabled={disabled} onClick={() => editor.chain().focus().toggleOrderedList().run()}>Číslovanie</ToolbarButton>
+          <ToolbarButton title="Vložiť odkaz" active={editor.isActive("link")} disabled={disabled} onClick={setLink}>Odkaz</ToolbarButton>
+          <ToolbarButton title="Odstrániť odkaz" disabled={disabled || !editor.isActive("link")} onClick={() => editor.chain().focus().extendMarkRange("link").unsetLink().run()}>Zrušiť odkaz</ToolbarButton>
+        </div>
+      )}
+      {!emailMode && (
       <input
         ref={fileInputRef}
         type="file"
@@ -578,8 +595,9 @@ export default function AdminRichTextEditor({
         className={styles.hiddenFileInput}
         onChange={(event) => void handleFileChange(event)}
       />
+      )}
 
-      <div className={styles.ribbon}>
+      {!emailMode && <div className={styles.ribbon}>
         <div className={styles.ribbonTopBar}>
           <div className={styles.quickActions}>
             <ToolbarButton
@@ -937,7 +955,7 @@ export default function AdminRichTextEditor({
             </>
           ) : null}
         </div>
-      </div>
+      </div>}
 
       {isPreviewMode ? (
         <div
@@ -951,7 +969,7 @@ export default function AdminRichTextEditor({
       <div className={styles.footerBar}>
         <span>{wordCount} slov</span>
         <span>{characterCount} znakov</span>
-        <span>{onUploadImage ? "Obrázky: upload súboru" : "Obrázky: URL"}</span>
+        {!emailMode && <span>{onUploadImage ? "Obrázky: upload súboru" : "Obrázky: URL"}</span>}
       </div>
     </div>
   );

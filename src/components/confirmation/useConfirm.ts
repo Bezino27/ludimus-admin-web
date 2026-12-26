@@ -4,6 +4,8 @@ export type ConfirmOptions = {
   title: string;
   message: string;
   subject?: string;
+  question?: string;
+  details?: ReadonlyArray<{ label: string; value: string }>;
   confirmLabel?: string;
   variant?: "danger" | "warning";
   requireSecondStep?: boolean;
