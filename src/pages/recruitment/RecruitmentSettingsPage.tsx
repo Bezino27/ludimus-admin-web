@@ -1,6 +1,6 @@
 import sectionStyles from "../../components/layout/AdminSection.module.css";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import RecruitmentNavigation from "./RecruitmentNavigation";
 import { getRecruitmentSettings, updateRecruitmentSettings } from "../../api/recruitment";
 import AdminCard from "../../components/layout/AdminCard";
 import AdminPage from "../../components/layout/AdminPage";
@@ -11,7 +11,7 @@ import { recruitmentError } from "./recruitmentDisplay";
 export default function RecruitmentSettingsPage() {
   const { activeClub } = useClub();
   const club = activeClub?.slug;
-  const { search } = useLocation();
+  const [mailAvailable, setMailAvailable] = useState<boolean>();
   const controllerRef = useRef<AbortController | null>(null);
   const [original, setOriginal] = useState<string>();
   const [email, setEmail] = useState("");
@@ -28,6 +28,7 @@ export default function RecruitmentSettingsPage() {
         if (controller.signal.aborted) return;
         setOriginal(data.notification_email);
         setEmail(data.notification_email);
+        setMailAvailable(data.mail_available);
       },
       (failure: unknown) => {
         if (!controller.signal.aborted) setError(recruitmentError(failure, "Nastavenie sa nepodarilo načítať."));
@@ -57,9 +58,14 @@ export default function RecruitmentSettingsPage() {
   }
 
   return (
-    <AdminPage title="Notifikačný e-mail" clubName={activeClub?.name}>
-      <div><Link className={styles.secondaryButton} to={{ pathname: "/recruitment", search }}>Späť na prihlášky</Link></div>
+    <AdminPage title="Nastavenia náboru" clubName={activeClub?.name}>
+      <RecruitmentNavigation current="settings" />
       <AdminCard compact>
+        <h2 className={sectionStyles.sectionTitle}>Odosielanie správ</h2>
+        <p className={styles.mutedText}>{mailAvailable === undefined ? "Overuje sa stav konfigurácie." : mailAvailable ? "Odosielacia schránka je nakonfigurovaná." : "Odosielaciu schránku musí nastaviť prevádzkovateľ servera."}</p>
+      </AdminCard>
+      <AdminCard compact>
+        <h2 className={sectionStyles.sectionTitle}>Notifikačný e-mail</h2>
         {error && <p role="alert" className={styles.errorBox}>{error}</p>}
         {saved && <p role="status" className={styles.messageBox}>Nastavenie bolo uložené.</p>}
         {original === undefined ? !error && <p role="status">Načítavam nastavenie…</p> : (

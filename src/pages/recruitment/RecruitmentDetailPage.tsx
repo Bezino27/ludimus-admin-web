@@ -1,3 +1,4 @@
+import RecruitmentEmailPanel from "./RecruitmentEmailPanel";
 import sectionStyles from "../../components/layout/AdminSection.module.css";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -69,6 +70,7 @@ function ApplicationDetail({ club, id }: { club: string; id: number }) {
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [draftStatus, setDraftStatus] = useState<RecruitmentStatus>();
   const [draftNote, setDraftNote] = useState<string>();
   const [draftContact, setDraftContact] = useState<string>();
@@ -185,7 +187,9 @@ function ApplicationDetail({ club, id }: { club: string; id: number }) {
     <AdminPage title={application.child_full_name} clubName={activeClub?.name}>
       <div className={sectionStyles.toolbar}>
         <Link className={styles.secondaryButton} to={back}>Späť na zoznam</Link>
-        {application.email && <a className={styles.secondaryButton} href={`mailto:${encodeURIComponent(application.email).replace(/%40/g, "@")}`}>Odpovedať e-mailom</a>}
+        {canManage && !archived && application.email && (
+          <button type="button" className={styles.primaryButton} disabled={composing} onClick={() => setComposing(true)}>Napísať e-mail</button>
+        )}
       </div>
       {actionError && <p role="alert" className={styles.errorBox}>{actionError}</p>}
       {message && <p role="status" className={styles.messageBox}>{message}</p>}
@@ -219,7 +223,7 @@ function ApplicationDetail({ club, id }: { club: string; id: number }) {
               <span>Posledná komunikácia</span>
               <input type="date" value={lastContact} disabled={pending} onChange={(event) => setDraftContact(event.target.value)} />
             </label>
-            <p className={styles.mutedText}>Zadaj overený dátum poslednej komunikácie vrátane Webmailu, telefonátu alebo osobného kontaktu. Pri neznámom dátume nechaj pole prázdne.</p>
+            <p className={styles.mutedText}>Zadaj overený dátum poslednej komunikácie vrátane Apple Mailu, Webmailu, telefonátu alebo osobného kontaktu. Pri neznámom dátume nechaj pole prázdne.</p>
             {retentionApproved && <p className={styles.mutedText}>Schválené na vymazanie po 12 mesiacoch od poslednej komunikácie.</p>}
             <div className={sectionStyles.toolbar}>
               <button type="submit" className={styles.primaryButton} disabled={pending || !workflowChanged}>Uložiť zmeny</button>
@@ -234,6 +238,21 @@ function ApplicationDetail({ club, id }: { club: string; id: number }) {
           </form>
         ) : <><p>{statusLabels[application.status]}</p><p className={layout.note}>{application.internal_note || "—"}</p></>}
       </AdminCard>
+      <RecruitmentEmailPanel
+        club={club} id={id} recipient={application.email} composing={canManage && composing && !archived}
+        onClose={() => setComposing(false)}
+        onAccepted={() => {
+          const signal = controllerRef.current?.signal;
+          void getApplication(club, id, signal).then(
+            (next) => {
+              if (signal?.aborted) return;
+              setApplication(next);
+              setHistoryVersion((version) => version + 1);
+            },
+            () => {},
+          );
+        }}
+      />
       <ApplicationHistory key={historyVersion} club={club} id={id} />
     </AdminPage>
   );

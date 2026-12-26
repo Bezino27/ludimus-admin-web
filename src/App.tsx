@@ -28,6 +28,7 @@ import MembershipDetailPage from "./pages/memberships/MembershipDetailPage";
 const AnalyticsPage = lazy(() => import("./pages/analytics/AnalyticsPage"));
 const RecruitmentListPage = lazy(() => import("./pages/recruitment/RecruitmentListPage"));
 const RecruitmentDetailPage = lazy(() => import("./pages/recruitment/RecruitmentDetailPage"));
+const RecruitmentTemplatesPage = lazy(() => import("./pages/recruitment/RecruitmentTemplatesPage"));
 const RecruitmentSettingsPage = lazy(() => import("./pages/recruitment/RecruitmentSettingsPage"));
 
 export default function App() {
@@ -87,6 +88,9 @@ export default function App() {
           <Route element={<Suspense fallback={<p role="status">Načítavam nábor…</p>}><ClubSectionRoute capability={sectionCapabilities.recruitment} /></Suspense>}>
             <Route path="recruitment" element={<RecruitmentListPage />} />
             <Route path="recruitment/:id" element={<RecruitmentDetailPage />} />
+          </Route>
+          <Route element={<Suspense fallback={<p role="status">Načítavam šablóny…</p>}><ClubSectionRoute capability="recruitment.applications.manage" /></Suspense>}>
+            <Route path="recruitment/templates" element={<RecruitmentTemplatesPage />} />
           </Route>
           <Route element={<Suspense fallback={<p role="status">Načítavam nastavenie…</p>}><ClubSectionRoute capability="recruitment.settings.manage" /></Suspense>}>
             <Route path="recruitment/settings" element={<RecruitmentSettingsPage />} />

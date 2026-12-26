@@ -1,4 +1,5 @@
-export type RecruitmentStatus = "unassigned" | "new" | "contacted" | "completed";
+export type RecruitmentStatus = "pending" | "completed";
+export type RecruitmentHistoricalStatus = RecruitmentStatus | "unassigned" | "new" | "contacted";
 
 export type RecruitmentApplication = {
   id: number;
@@ -12,6 +13,8 @@ export type RecruitmentApplication = {
   note: string | null;
   created_at: string;
   status: RecruitmentStatus;
+  is_new: boolean;
+  needs_attention: boolean;
   archived_at: string | null;
 };
 
@@ -20,7 +23,7 @@ export type RecruitmentDetail = RecruitmentApplication & {
   last_contact_on: string | null;
   retention_approved: boolean;
 };
-export type RecruitmentCounts = { counts: Record<RecruitmentStatus, number>; total: number };
+export type RecruitmentCounts = { counts: Record<RecruitmentStatus, number>; total: number; new: number; needs_attention: number };
 
 export type RecruitmentFilters = {
   search?: string;
@@ -30,15 +33,16 @@ export type RecruitmentFilters = {
   created_to?: string;
   archived: boolean;
   missing_contact_date?: boolean;
+  is_new?: boolean;
 };
 
 export type RecruitmentChange = {
   id: number;
-  kind: "status_changed" | "note_changed" | "archived" | "restored" | "contact_changed" | "retention_changed";
+  kind: "status_changed" | "note_changed" | "archived" | "restored" | "contact_changed" | "retention_changed" | "workflow_migrated";
   actor_id: number | null;
   actor_username: string | null;
-  old_status: RecruitmentStatus | "";
-  new_status: RecruitmentStatus | "";
+  old_status: RecruitmentHistoricalStatus | "";
+  new_status: RecruitmentHistoricalStatus | "";
   created_at: string;
 };
 
@@ -47,4 +51,26 @@ export type RecruitmentSettings = {
   club_slug: string;
   club_name: string;
   notification_email: string;
+  mail_available: boolean;
+};
+
+export type RecruitmentMessageTemplate = {
+  id: number;
+  name: string;
+  subject: string;
+  body: string;
+  category: number | null;
+  is_active: boolean;
+};
+
+export type RecruitmentMessageCategory = { id: number; name: string; season: string };
+export type RecruitmentGreeting = "" | "day" | "evening";
+export type RecruitmentEmailDelivery = {
+  id: number;
+  subject: string;
+  status: "sending" | "sent" | "rejected" | "uncertain";
+  copy_status: "" | "pending" | "saved" | "failed" | "provider";
+  created_at: string;
+  sent_at: string | null;
+  actor_username: string | null;
 };

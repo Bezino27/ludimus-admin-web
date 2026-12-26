@@ -107,3 +107,11 @@ button.actionTrigger {
 .dangerAction {
   color: #b91c1c;
 }
+
+/* # COMMUNICATION */
+.attention {
+  display: block;
+  margin-top: 4px;
+  color: #92400e;
+  font-weight: 650;
+}

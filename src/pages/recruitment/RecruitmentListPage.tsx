@@ -1,3 +1,4 @@
+import RecruitmentNavigation from "./RecruitmentNavigation";
 import sectionStyles from "../../components/layout/AdminSection.module.css";
 import { useEffect, useRef, useState, type FormEvent, type ToggleEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -46,11 +47,12 @@ export default function RecruitmentListPage() {
   const olderYears = Array.from({ length: firstYear - 2005 }, (_, index) => firstYear - index - 1);
   const archived = params.get("archived") === "true";
   const missingContact = params.get("missing_contact_date") === "true";
+  const onlyNew = params.get("is_new") === "true";
   const status = statuses.find((value) => value === params.get("status"));
   const rawPage = Number(params.get("page"));
   const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const [revision, setRevision] = useState(0);
-  const requestKey = JSON.stringify([club, search, birthYear, archived, missingContact, status, page]);
+  const requestKey = JSON.stringify([club, search, birthYear, archived, missingContact, onlyNew, status, page]);
   const actionController = useRef<AbortController | null>(null);
   const actionRunning = useRef(false);
   const [pending, setPending] = useState(false);
@@ -72,7 +74,7 @@ export default function RecruitmentListPage() {
   useEffect(() => {
     if (!club) return;
     const controller = new AbortController();
-    const filters = { search, status, archived, missing_contact_date: missingContact, birth_year: birthYear ? Number(birthYear) : undefined };
+    const filters = { search, status, archived, is_new: onlyNew, missing_contact_date: missingContact, birth_year: birthYear ? Number(birthYear) : undefined };
     void Promise.allSettled([
       listApplications(club, filters, page, controller.signal),
       getApplicationCounts(club, filters, controller.signal),
@@ -92,20 +94,14 @@ export default function RecruitmentListPage() {
       }));
     });
     return () => controller.abort();
-  }, [club, search, birthYear, archived, missingContact, status, page, requestKey, revision]);
+  }, [club, search, birthYear, archived, missingContact, onlyNew, status, page, requestKey, revision]);
 
-  function selectArchive(value: boolean) {
+  function selectStatus(value?: RecruitmentStatus | "new") {
     const next = new URLSearchParams(params);
-    if (value) next.set("archived", "true");
-    else next.delete("archived");
-    next.delete("page");
-    setParams(next);
-  }
-
-  function selectStatus(value?: RecruitmentStatus) {
-    const next = new URLSearchParams(params);
-    if (value) next.set("status", value);
-    else next.delete("status");
+    next.delete("is_new");
+    next.delete("status");
+    if (value === "new") next.set("is_new", "true");
+    else if (value) next.set("status", value);
     next.delete("page");
     setParams(next);
   }
@@ -165,7 +161,7 @@ export default function RecruitmentListPage() {
             applications: {
               ...previous.applications,
               results: previous.applications.results.map((row) =>
-                row.id === item.id ? { ...row, status: updated.status } : row),
+                row.id === item.id ? { ...row, status: updated.status, is_new: updated.is_new, needs_attention: updated.needs_attention } : row),
             },
           };
         });
@@ -174,7 +170,7 @@ export default function RecruitmentListPage() {
       }
 
       if (signal.aborted) return;
-      const leavesList = action !== "complete" || Boolean(status && status !== "completed");
+      const leavesList = action !== "complete" || onlyNew || Boolean(status && status !== "completed");
       if (leavesList && page > 1 && data?.results.length === 1 && window.location.search === startSearch) changePage(page - 1);
       setRevision((value) => value + 1);
     } catch (error: unknown) {
@@ -187,17 +183,18 @@ export default function RecruitmentListPage() {
 
   return (
     <AdminPage title="Nábor" clubName={activeClub?.name}>
-      <div className={sectionStyles.toolbar}>
-        <button type="button" className={archived ? styles.secondaryButton : styles.primaryButton} aria-pressed={!archived} onClick={() => selectArchive(false)}>Aktívne prihlášky</button>
-        <button type="button" className={archived ? styles.primaryButton : styles.secondaryButton} aria-pressed={archived} onClick={() => selectArchive(true)}>Archív</button>
-        {hasCapability("recruitment.settings.manage") && (
-          <Link className={styles.secondaryButton} to={{ pathname: "/recruitment/settings", search: params.toString() }}>Notifikačný e-mail</Link>
-        )}
-      </div>
+      <RecruitmentNavigation current={archived ? "archive" : "applications"} />
+
+      {Boolean(counts?.needs_attention) && (
+        <p role="status" className={styles.stateBox}>
+          Prihlášky nevybavené aspoň 7 dní: <strong>{counts?.needs_attention}</strong>
+        </p>
+      )}
 
       {counts && (
         <div className={layout.counts} aria-label="Počty prihlášok podľa stavu">
-          <button type="button" className={styles.statCard} aria-pressed={!status} onClick={() => selectStatus()}><span>Všetky</span><strong>{counts.total}</strong></button>
+          <button type="button" className={styles.statCard} aria-pressed={!status && !onlyNew} onClick={() => selectStatus()}><span>Všetky</span><strong>{counts.total}</strong></button>
+          <button type="button" className={styles.statCard} aria-pressed={onlyNew} onClick={() => selectStatus("new")}><span>Nové</span><strong>{counts.new}</strong></button>
           {statuses.map((value) => (
             <button key={value} type="button" className={styles.statCard} aria-pressed={status === value} onClick={() => selectStatus(value)}>
               <span>{statusLabels[value]}</span><strong>{counts.counts[value]}</strong>
@@ -258,6 +255,7 @@ export default function RecruitmentListPage() {
                       )}
                       <span className={item.status === "completed" ? styles.statusActive : styles.badge}>{statusLabels[item.status]}</span>
                     </div>
+                    {item.needs_attention && <small className={layout.attention}>Nevybavená aspoň 7 dní</small>}
                     {actionError?.id === item.id && <p className={layout.rowError} role="alert">{actionError.text}</p>}
                   </td>
                   <td>

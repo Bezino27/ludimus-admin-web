@@ -9,6 +9,10 @@ import type {
   RecruitmentDetail,
   RecruitmentFilters,
   RecruitmentSettings,
+  RecruitmentMessageTemplate,
+  RecruitmentMessageCategory,
+  RecruitmentGreeting,
+  RecruitmentEmailDelivery,
 } from "../types/recruitment";
 
 const base = `${ADMIN_API_PREFIX}/recruitment`;
@@ -18,8 +22,8 @@ function applicationUrl(club: string, id: number, action = "") {
 }
 
 function filterParams(filters: RecruitmentFilters) {
-  const { search, status, birth_year, created_from, created_to, archived, missing_contact_date } = filters;
-  return { search, status, birth_year, created_from, created_to, archived, missing_contact_date };
+  const { search, status, birth_year, created_from, created_to, archived, missing_contact_date, is_new } = filters;
+  return { search, status, birth_year, created_from, created_to, archived, missing_contact_date, is_new };
 }
 
 export async function listApplications(club: string, filters: RecruitmentFilters, page: number, signal?: AbortSignal) {
@@ -75,4 +79,45 @@ export async function getRecruitmentSettings(club: string, signal?: AbortSignal)
 export async function updateRecruitmentSettings(club: string, notificationEmail: string, signal?: AbortSignal) {
   const response = await api.patch<RecruitmentSettings>(settingsUrl(club), { notification_email: notificationEmail }, { signal });
   return response.data;
+}
+
+function clubMessagesUrl(club: string, route: string) {
+  return `${base}/clubs/${encodeURIComponent(club)}/${route}/`;
+}
+
+export async function listMessageTemplates(club: string, signal?: AbortSignal) {
+  return (await api.get<RecruitmentMessageTemplate[]>(clubMessagesUrl(club, "templates"), { signal })).data;
+}
+
+export async function listMessageCategories(club: string, signal?: AbortSignal) {
+  return (await api.get<RecruitmentMessageCategory[]>(clubMessagesUrl(club, "message-categories"), { signal })).data;
+}
+
+export async function saveMessageTemplate(club: string, draft: Omit<RecruitmentMessageTemplate, "id">, id?: number) {
+  const url = clubMessagesUrl(club, id ? `templates/${id}` : "templates");
+  return id ? api.patch(url, draft) : api.post(url, draft);
+}
+
+export async function deleteMessageTemplate(club: string, id: number) {
+  await api.delete(clubMessagesUrl(club, `templates/${id}`));
+}
+
+export async function previewRecruitmentEmail(
+  club: string, template_id: number, greeting: RecruitmentGreeting, category_id?: number,
+) {
+  return (await api.post<{ subject: string; body: string }>(clubMessagesUrl(club, "message-preview"), {
+    template_id, greeting: greeting || undefined, category_id,
+  })).data;
+}
+
+export async function listRecruitmentEmails(club: string, id: number, page: number, signal?: AbortSignal) {
+  return (await api.get<PaginatedMembershipResponse<RecruitmentEmailDelivery> & { mail_available: boolean }>(
+    applicationUrl(club, id, "emails/"), { params: { page }, signal },
+  )).data;
+}
+
+export async function sendRecruitmentEmail(club: string, id: number, subject: string, body: string, request_id: string) {
+  return (await api.post<RecruitmentEmailDelivery>(applicationUrl(club, id, "emails/"), {
+    subject, body, request_id,
+  })).data;
 }
