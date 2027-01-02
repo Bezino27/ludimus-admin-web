@@ -14,6 +14,7 @@ export type PostPayload = {
   meta_title: string;
   meta_description: string;
   is_featured: boolean;
+  ludimus_text_used?: boolean;
 };
 
 export type PaginatedPostsResponse = {

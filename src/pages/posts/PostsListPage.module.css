@@ -123,6 +123,24 @@
   color: #b91c1c;
 }
 
+.badgeLudimus {
+  background: #eff6ff;
+  color: #1d4ed8;
+  white-space: normal;
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #4b5563;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .badgeFeatured {
   background: #fff7ed;
   color: #c2410c;

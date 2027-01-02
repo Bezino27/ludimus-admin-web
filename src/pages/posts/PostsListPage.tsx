@@ -8,6 +8,7 @@ import sectionStyles from "../../components/layout/AdminSection.module.css";
 import shared from "../players/PlayersPage.module.css";
 import { useConfirm } from "../../components/confirmation/useConfirm";
 import type { AdminPost } from "../../types/post";
+import { personStatus, progressSummary } from "../../components/ludimusProgress";
 import styles from "./PostsListPage.module.css";
 
 const POSTS_PER_PAGE = 10;
@@ -295,6 +296,12 @@ export default function PostsListPage() {
                             {getStatusLabel(post.status)}
                           </span>
 
+                          {post.ludimus && (
+                            <span className={`${styles.badge} ${styles.badgeLudimus}`}>
+                              Ludimus: {progressSummary(post.ludimus)}
+                            </span>
+                          )}
+
                           {post.is_featured && (
                             <span className={`${styles.badge} ${styles.badgeFeatured}`}>
                               Featured
@@ -315,6 +322,16 @@ export default function PostsListPage() {
                         Upravené: {formatDate(post.updated_at)}
                       </span>
                     </div>
+
+                    {post.ludimus && post.ludimus.people.length > 0 && (
+                      <ul className={styles.people}>
+                        {post.ludimus.people.map((person, index) => (
+                          <li key={index}>
+                            <strong>{person.name}:</strong> {personStatus(person).toLowerCase()}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
 
                     <p className={styles.excerpt}>
                       {post.excerpt || "Tento článok zatiaľ nemá krátky popis."}

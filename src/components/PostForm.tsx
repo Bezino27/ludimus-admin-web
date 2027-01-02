@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import RichTextEditor from "./RichTextEditor";
 import { getPostCategories } from "../api/posts";
 import { uploadFeaturedImage } from "../api/uploads";
-import type { PostCategory, PostFormValues } from "../types/post";
+import LudimusPanel from "./LudimusPanel";
+import { useConfirm } from "./confirmation/useConfirm";
+import type { LudimusProgress, PostCategory, PostFormValues } from "../types/post";
 import styles from "./PostForm.module.css";
 
 type Props = {
@@ -12,6 +14,7 @@ type Props = {
   clubId: number;
   clubSlug: string;
   initialCategory?: PostCategory | null;
+  ludimus?: LudimusProgress | null;
 };
 
 const defaultValues: PostFormValues = {
@@ -46,7 +49,9 @@ export default function PostForm({
   clubId,
   clubSlug,
   initialCategory = null,
+  ludimus = null,
 }: Props) {
+  const confirmAction = useConfirm();
   const [values, setValues] = useState<PostFormValues>(initialValues);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -152,6 +157,21 @@ export default function PostForm({
     }));
   };
 
+  const handleUseLudimusText = async () => {
+    const text = ludimus?.new_text;
+    if (!text) return;
+
+    const confirmed = await confirmAction({
+      title: "Nahradiť text článku?",
+      message: "Názov a obsah sa nahradia textom z Ludimusu. Platiť to začne po uložení.",
+      subject: text.title,
+      confirmLabel: "Nahradiť text",
+    });
+    if (!confirmed) return;
+
+    setValues((prev) => ({ ...prev, ...text, ludimus_text_used: true }));
+  };
+
   const previewTitle = useMemo(
     () => values.title || "Nadpis článku",
     [values.title]
@@ -204,6 +224,13 @@ export default function PostForm({
   return (
     <form onSubmit={handleSubmit} className={styles.form}>
       <div className={styles.mainColumn}>
+        {ludimus && (
+          <LudimusPanel
+            progress={ludimus}
+            onUseText={values.ludimus_text_used ? undefined : handleUseLudimusText}
+          />
+        )}
+
         <section className={styles.card}>
           <div className={styles.cardHeader}>
             <div>
