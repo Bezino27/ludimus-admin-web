@@ -1,3 +1,4 @@
+import ludibot from "../assets/ludibot.png";
 import type { LudimusProgress } from "../types/post";
 import { personDeadline, personRole, personStatus, progressHint } from "./ludimusProgress";
 import formStyles from "./PostForm.module.css";
@@ -11,8 +12,13 @@ type Props = {
 export default function LudimusPanel({ progress, onUseText }: Props) {
   return (
     <section className={formStyles.card}>
-      <h3 className={formStyles.cardTitleSmall}>Článok z Ludimusu</h3>
-      <p className={styles.status}>{progress.status_label}</p>
+      <div className={styles.header}>
+        <img src={ludibot} alt="Ludibot" width={48} height={48} />
+        <div>
+          <h3 className={formStyles.cardTitleSmall}>Článok z Ludimusu</h3>
+          <p className={styles.status}>{progress.status_label}</p>
+        </div>
+      </div>
       <p className={formStyles.cardDescriptionSmall}>{progressHint[progress.status]}</p>
 
       {progress.people.length > 0 && (
