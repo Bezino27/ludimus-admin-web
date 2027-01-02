@@ -54,6 +54,7 @@ export default function PostEditPage() {
         meta_title: values.meta_title,
         meta_description: values.meta_description,
         is_featured: values.is_featured,
+        ludimus_text_used: values.ludimus_text_used,
       }, clubSlug);
 
       navigate("/posts");
@@ -117,6 +118,7 @@ export default function PostEditPage() {
           clubId={post.club}
           clubSlug={post.club_slug}
           initialCategory={post.category_detail ?? null}
+          ludimus={post.ludimus}
         />
       </AdminCard>
     </AdminPage>

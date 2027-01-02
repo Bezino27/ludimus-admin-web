@@ -4,6 +4,23 @@ export type PostCategory = {
   slug: string;
 };
 
+export type LudimusPerson = {
+  name: string;
+  role: "coach" | "mvp" | "player";
+  category: string;
+  status: "waiting" | "answered" | "expired" | "declined";
+  deadline: string;
+};
+
+/** Priebeh článku, ktorý pripravuje Ludimus. Iba pri koncepte. */
+export type LudimusProgress = {
+  status: "collecting" | "writing" | "ready" | "approved" | "cancelled";
+  status_label: string;
+  people: LudimusPerson[];
+  notes: string[];
+  new_text: { title: string; content: string } | null;
+};
+
 export type AdminPost = {
   id: number;
   club: number;
@@ -27,6 +44,7 @@ export type AdminPost = {
   external_source: string;
   external_id: string;
   source_url: string;
+  ludimus?: LudimusProgress | null;
   created_at: string;
   updated_at: string;
 };
@@ -43,4 +61,5 @@ export type PostFormValues = {
   meta_description: string;
   is_featured: boolean;
   category: number | null;
+  ludimus_text_used?: boolean;
 };
