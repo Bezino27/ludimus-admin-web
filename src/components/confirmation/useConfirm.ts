@@ -4,6 +4,8 @@ export type ConfirmOptions = {
   title: string;
   message: string;
   subject?: string;
+  /** Následok, ktorý musí človek vidieť, kým potvrdí. `message` sa v okne nezobrazuje. */
+  warning?: string;
   question?: string;
   details?: ReadonlyArray<{ label: string; value: string }>;
   confirmLabel?: string;

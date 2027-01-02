@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { deletePost, getPosts } from "../../api/posts";
+import { combinePosts, deletePost, getPosts } from "../../api/posts";
 import { getPublicPageUrl } from "../../api/config";
 import { useClub } from "../../context/ClubContext";
 import AdminPage from "../../components/layout/AdminPage";
@@ -8,7 +8,7 @@ import sectionStyles from "../../components/layout/AdminSection.module.css";
 import shared from "../players/PlayersPage.module.css";
 import { useConfirm } from "../../components/confirmation/useConfirm";
 import type { AdminPost } from "../../types/post";
-import { personStatus, progressSummary } from "../../components/ludimusProgress";
+import { canCombine, personStatus, progressSummary } from "../../components/ludimusProgress";
 import styles from "./PostsListPage.module.css";
 
 const POSTS_PER_PAGE = 10;
@@ -67,6 +67,9 @@ export default function PostsListPage() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [combining, setCombining] = useState(false);
+  const [notice, setNotice] = useState("");
   const deferredSearch = useDeferredValue(search);
 
   useEffect(() => {
@@ -151,10 +154,43 @@ export default function PostsListPage() {
     return filteredPosts.slice(startIndex, endIndex);
   }, [filteredPosts, page]);
 
-  const handleDelete = async (postId: number, title: string) => {
+  // Zmazaný článok ani článok iného klubu vo výbere neostane.
+  const chosen = posts.filter((post) => selected.includes(post.id) && canCombine(post.ludimus));
+
+  const toggle = (postId: number) => {
+    setNotice("");
+    setSelected((current) =>
+      current.includes(postId) ? current.filter((id) => id !== postId) : [...current, postId]
+    );
+  };
+
+  const handleCombine = async (kind: "roundup" | "double") => {
+    try {
+      setCombining(true);
+      setNotice("");
+      await combinePosts(kind, chosen.map((post) => post.id), chosen[0].club, selectedClub?.slug ?? "");
+      setSelected([]);
+      setNotice(
+        `Ludibot pripravuje ${kind === "double" ? "dvojkolo" : "prehľad"}. Do desiatich minút sa tu objaví ako nový koncept, obnov potom stránku. Pôvodné články ostávajú.`
+      );
+    } catch (err) {
+      console.error("Spájanie článkov zlyhalo", err);
+      const detail = (err as { response?: { data?: { detail?: unknown } } }).response?.data?.detail;
+      setNotice(typeof detail === "string" ? detail : "Články sa nepodarilo spojiť. Skús to znova.");
+    } finally {
+      setCombining(false);
+    }
+  };
+
+  const handleDelete = async ({ id: postId, title, external_source, ludimus }: AdminPost) => {
     const confirmed = await confirmAction({
       title: "Zmazať článok?",
       message: "Článok sa odstráni z administrácie aj verejného webu.",
+      warning: external_source !== "ludimus"
+        ? undefined
+        : ludimus?.kind && ludimus.kind !== "match"
+        ? "Spoločný článok sa odstráni z webu a do piatich minút aj z Ludimusu, spolu s rozhovormi, ktoré patria iba k nemu. Vrátiť sa to nedá. Články jednotlivých zápasov ostanú."
+        : "Článok sa odstráni z webu a do piatich minút aj z Ludimusu, spolu s rozhovormi a nahrávkami k nemu. Vrátiť sa to nedá. Zápas ostane a článok sa z neho dá v appke začať odznova.",
       subject: title,
       confirmLabel: "Zmazať článok",
     });
@@ -339,6 +375,14 @@ export default function PostsListPage() {
 
                     <p className={styles.slug}>Slug: {post.slug}</p>
 
+                    {canCombine(post.ludimus) && (
+                      <label className={styles.combineChoice}>
+                        <input type="checkbox" checked={selected.includes(post.id)} disabled={combining}
+                          onChange={() => toggle(post.id)} />
+                        Vybrať na spojenie s iným zápasom
+                      </label>
+                    )}
+
                     <div className={styles.actions}>
                       <Link
                         to={`/posts/${post.id}/edit`}
@@ -358,7 +402,7 @@ export default function PostsListPage() {
 
                       <button
                         type="button"
-                        onClick={() => handleDelete(post.id, post.title)}
+                        onClick={() => handleDelete(post)}
                         className={`${styles.actionButton} ${styles.actionDanger}`}
                         disabled={deletingId === post.id}
                       >
@@ -395,6 +439,32 @@ export default function PostsListPage() {
             </button>
           </div>
         </>
+      )}
+
+      {(chosen.length > 0 || notice) && (
+        <div className={styles.combineBar} role="status">
+          {chosen.length > 0 ? (
+            <>
+              <span>
+                {chosen.length === 1 ? "Vyber ešte aspoň jeden článok zápasu." : `Vybrané články: ${chosen.length}`}
+              </span>
+              <div className={styles.combineActions}>
+                <button type="button" className={styles.actionButton} disabled={combining || chosen.length < 2}
+                  onClick={() => handleCombine("roundup")}>
+                  Spojiť do prehľadu
+                </button>
+                <button type="button" className={styles.actionButton} disabled={combining || chosen.length !== 2}
+                  onClick={() => handleCombine("double")}>
+                  Spojiť ako dvojkolo
+                </button>
+                <button type="button" className={styles.actionButton} disabled={combining} onClick={() => setSelected([])}>
+                  Zrušiť výber
+                </button>
+              </div>
+            </>
+          ) : null}
+          {notice && <p>{notice}</p>}
+        </div>
       )}
     </AdminPage>
   );

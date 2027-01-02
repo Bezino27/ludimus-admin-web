@@ -98,6 +98,11 @@ export const deletePost = async (id: string | number, clubSlug: string) => {
   await api.delete(withClub(`/api/admin/posts/${encodeURIComponent(id)}/`, clubSlug));
 };
 
+/** Ludibot spojí články zápasov do jedného. Pôvodné ostanú, spojený príde o pár minút ako nový koncept. */
+export const combinePosts = async (kind: "roundup" | "double", posts: number[], club: number, clubSlug: string) => {
+  await api.post(withClub("/api/admin/posts/ludimus/combine/", clubSlug), { club, kind, posts });
+};
+
 export const getPostCategories = async (clubSlug: string) => {
   const response = await api.get<PostCategory[]>(
     withClub("/api/admin/posts/categories/", clubSlug)

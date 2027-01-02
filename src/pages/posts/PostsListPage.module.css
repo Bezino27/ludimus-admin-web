@@ -316,3 +316,50 @@
     height: 180px;
   }
 }
+.combineBar {
+  position: fixed;
+  right: 24px;
+  bottom: 16px;
+  z-index: 50;
+  max-width: min(640px, calc(100vw - 48px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.combineBar p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.combineActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.combineActions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.combineChoice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.combineChoice input {
+  width: 20px;
+  height: 20px;
+}
