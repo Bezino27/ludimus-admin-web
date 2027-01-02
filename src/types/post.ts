@@ -14,6 +14,8 @@ export type LudimusPerson = {
 
 /** Priebeh článku, ktorý pripravuje Ludimus. Iba pri koncepte. */
 export type LudimusProgress = {
+  /** Starší server druh neposiela. */
+  kind?: "match" | "roundup" | "double";
   status: "collecting" | "writing" | "ready" | "approved" | "cancelled";
   status_label: string;
   people: LudimusPerson[];

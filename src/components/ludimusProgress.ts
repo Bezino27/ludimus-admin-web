@@ -22,6 +22,10 @@ export function personDeadline(person: LudimusPerson) {
   }).format(date);
 }
 
+/** Hotový článok jedného zápasu sa dá spojiť s iným. */
+export const canCombine = (progress?: LudimusProgress | null) =>
+  progress?.kind === "match" && (progress.status === "ready" || progress.status === "approved");
+
 /** Krátky súhrn do zoznamu článkov. */
 export function progressSummary({ status, status_label, people }: LudimusProgress) {
   if (status !== "collecting" || people.length === 0) return status_label;
